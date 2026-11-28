@@ -61,7 +61,9 @@ def start_probe_server(port, ready_event):
     return server
 
 
-def process_window_message(window, picker, producer, *, source="live", picks_topic="picks"):
+def process_window_message(
+    window, picker, producer, *, source="live", picks_topic="picks", period_start=None, period_end=None,
+):
     """Run picker on one `waveforms` window dict, produce picks to Kafka, flush, and record metrics."""
     if window.get("ingested_at"):
         queue_s = max(0.0, time.time() - UTCDateTime(window["ingested_at"]).timestamp)
@@ -70,6 +72,8 @@ def process_window_message(window, picker, producer, *, source="live", picks_top
     t0 = time.perf_counter()
     picks = picker.pick_window(window, source=source)
     STAGE_LATENCY.labels("inference", picker.profile).observe(time.perf_counter() - t0)
+    if period_start is not None and period_end is not None:
+        picks = [p for p in picks if period_start <= UTCDateTime(p["pick_time"]) < period_end]
 
     failures = []
     replay_offset = str(float(window.get("replay_offset_s", 0.0)))
@@ -152,10 +156,41 @@ def run_live(bootstrap, profile, *, ready_event, stop_event):
         producer.flush(10)
 
 
-def run_backfill(bootstrap, start_iso, end_iso, *, ready_event):
+def _drain_backfill(consumer, producer, picker, targets, period_start, period_end, *, max_empty_polls=15):
+    total_picks, empty_polls = 0, 0
+    while targets:
+        msg = consumer.poll(1.0)
+        if msg is None:
+            empty_polls += 1
+            if empty_polls >= max_empty_polls:
+                raise RuntimeError(
+                    f"Backfill stopped after {max_empty_polls} empty polls with unfinished partitions: {sorted(targets)}"
+                )
+            continue
+        empty_polls = 0
+        if msg.error():
+            raise RuntimeError(f"Kafka backfill consumer error: {msg.error()}")
+        window = json.loads(msg.value())
+        if window_overlaps_period(window, period_start, period_end):
+            total_picks += len(
+                process_window_message(
+                    window, picker, producer, source="backfill",
+                    period_start=period_start, period_end=period_end,
+                )
+            )
+        consumer.commit(message=msg, asynchronous=False)
+        pid = msg.partition()
+        if pid in targets and msg.offset() + 1 >= targets[pid]:
+            del targets[pid]
+    return total_picks
+
+
+def run_backfill(bootstrap, start_iso, end_iso, *, ready_event, max_empty_polls=15):
     from confluent_kafka import TopicPartition
 
     period_start, period_end = UTCDateTime(start_iso), UTCDateTime(end_iso)
+    if period_end <= period_start:
+        raise ValueError("BACKFILL_END must be later than BACKFILL_START.")
     picker = create_picker("performance", source="backfill")
     consumer, producer = _make_kafka_clients(bootstrap, "backfill", "backfill-job")
     meta = consumer.list_topics("waveforms", timeout=10)
@@ -171,7 +206,8 @@ def run_backfill(bootstrap, start_iso, end_iso, *, ready_event):
         targets[pid] = high
         # Seek to BACKFILL_START by broker time when available; fall back to `low` for historical replays.
         looked_up = consumer.offsets_for_times([TopicPartition("waveforms", pid, start_ms)], timeout=10)[0]
-        assignments.append(TopicPartition("waveforms", pid, looked_up.offset if looked_up.offset >= low else low))
+        start_offset = looked_up.offset if low <= looked_up.offset < high else low
+        assignments.append(TopicPartition("waveforms", pid, start_offset))
 
     ready_event.set()
     if not assignments:
@@ -179,28 +215,14 @@ def run_backfill(bootstrap, start_iso, end_iso, *, ready_event):
         return 0
 
     consumer.assign(assignments)
-    total_picks, empty_polls = 0, 0
     try:
-        while targets and empty_polls < 5:
-            msg = consumer.poll(1.0)
-            if msg is None:
-                empty_polls += 1
-                continue
-            empty_polls = 0
-            if msg.error():
-                raise RuntimeError(f"Kafka backfill consumer error: {msg.error()}")
-            window = json.loads(msg.value())
-            if window_overlaps_period(window, period_start, period_end):
-                total_picks += len(process_window_message(window, picker, producer, source="backfill"))
-            consumer.commit(message=msg, asynchronous=False)
-            pid = msg.partition()
-            if pid in targets and msg.offset() + 1 >= targets[pid]:
-                del targets[pid]
+        return _drain_backfill(
+            consumer, producer, picker, targets, period_start, period_end, max_empty_polls=max_empty_polls,
+        )
     finally:
         ready_event.clear()
         consumer.close()
         producer.flush(10)
-    return total_picks
 
 
 def main():

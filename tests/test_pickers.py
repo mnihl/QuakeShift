@@ -13,7 +13,7 @@ from obspy import UTCDateTime
 from associator.association import event_picks, merge_picks
 from ingestor.replay import replay_windows
 from pickers.profiles import EcoPicker, MODELS, SeisBenchPicker, build_stream, create_picker, format_utc_ms
-from pickers.worker import process_window_message, start_probe_server, window_overlaps_period
+from pickers.worker import _drain_backfill, process_window_message, start_probe_server, window_overlaps_period
 
 REQUIRED_PICK_KEYS = {
     "pick_id", "window_id", "station", "phase", "pick_time",
@@ -103,22 +103,67 @@ def test_eco_picker_filters_stations_and_gates_with_stalta():
     assert calls == 1 and len(picks) == 1 and picks[0]["profile"] == "eco"
 
 
-def test_process_window_message_and_backfill_overlap():
-    model = _fake_model(SimpleNamespace(phase="P", peak_time=UTCDateTime("2023-03-09T19:08:08.7Z"), peak_value=0.92))
+def test_process_window_message_and_backfill_filtering():
+    model = _fake_model(
+        SimpleNamespace(phase="P", peak_time=UTCDateTime("2023-03-09T19:07:40.0Z"), peak_value=0.90),  # before period
+        SimpleNamespace(phase="P", peak_time=UTCDateTime("2023-03-09T19:08:08.7Z"), peak_value=0.92),  # inside period
+    )
     picker = SeisBenchPicker("PhaseNet", "balanced", model=model)
     producer = FakeProducer()
 
     picks = process_window_message(_window(), picker, producer, source="live")
-    assert len(picks) == 1 and producer.flushed == 1
-    sent = producer.sent[0]
+    assert len(picks) == 2 and producer.flushed == 1
+    sent = producer.sent[1]
     assert sent["topic"] == "picks" and sent["key"] == "IV.ATVO"
     assert sent["headers"]["t_ingested"] == "2026-11-26T20:00:00.120Z"
     assert sent["headers"]["replay_offset_s"] == "500.0"
     assert "t_picked" in sent["headers"]
 
+    # Backfill filters picks by arrival time to [period_start, period_end) before producing.
+    bf_producer = FakeProducer()
+    period_start, period_end = UTCDateTime("2023-03-09T19:08:00Z"), UTCDateTime("2023-03-09T19:08:30Z")
+    bf_picks = process_window_message(
+        _window(), picker, bf_producer, source="backfill", period_start=period_start, period_end=period_end,
+    )
+    assert len(bf_picks) == 1 and len(bf_producer.sent) == 1
+    assert bf_picks[0]["pick_time"] == "2023-03-09T19:08:08.700Z"
+
     w = _window()
-    assert window_overlaps_period(w, UTCDateTime("2023-03-09T19:08:00Z"), UTCDateTime("2023-03-09T19:09:00Z"))
+    assert window_overlaps_period(w, period_start, UTCDateTime("2023-03-09T19:09:00Z"))
     assert not window_overlaps_period(w, UTCDateTime("2023-03-09T19:08:16Z"), UTCDateTime("2023-03-09T19:09:00Z"))
+
+
+def test_drain_backfill_retries_empty_polls_and_fails_if_unfinished():
+    class FakeMsg:
+        def __init__(self, payload, partition, offset):
+            self._payload, self._p, self._o = json.dumps(payload).encode(), partition, offset
+        def error(self): return None
+        def value(self): return self._payload
+        def partition(self): return self._p
+        def offset(self): return self._o
+
+    class FakeConsumer:
+        def __init__(self, polls):
+            self._polls = iter(polls)
+            self.committed = []
+        def poll(self, _timeout):
+            return next(self._polls, None)
+        def commit(self, *, message, asynchronous=False):
+            self.committed.append((message.partition(), message.offset()))
+
+    model = _fake_model(SimpleNamespace(phase="P", peak_time=UTCDateTime("2023-03-09T19:08:08.7Z"), peak_value=0.95))
+    picker = SeisBenchPicker("EQTransformer", "performance", source="backfill", model=model)
+    start, end = UTCDateTime("2023-03-09T19:08:00Z"), UTCDateTime("2023-03-09T19:08:30Z")
+
+    # Transient empty polls succeed once the remaining partition reaches its target offset.
+    consumer = FakeConsumer([None, None, FakeMsg(_window(), 0, 0)])
+    total = _drain_backfill(consumer, FakeProducer(), picker, {0: 1}, start, end, max_empty_polls=3)
+    assert total == 1 and consumer.committed == [(0, 0)]
+
+    # Exceeding max_empty_polls while partitions remain unfinished must fail instead of returning success.
+    stalled = FakeConsumer([None, None, None])
+    with pytest.raises(RuntimeError, match="unfinished partitions"):
+        _drain_backfill(stalled, FakeProducer(), picker, {0: 2}, start, end, max_empty_polls=3)
 
 
 def test_picker_probe_server():

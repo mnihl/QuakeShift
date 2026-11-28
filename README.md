@@ -4,7 +4,7 @@ QuakeShift is a **carbon-aware earthquake detection system** for *AI Architectur
 
 **Repository:** <https://github.com/mnihl/QuakeShift>
 
-**Current status.** The picker can read recordings from Kafka. The associator saves events in PostgreSQL from sample picks, and the results API reads saved events and mode history. [Project checklist](CHECKLIST.md)
+**Current status.** Recordings flow end-to-end through local Kubernetes (`ingestor → Kafka → picker → Kafka → associator → PostgreSQL → results-api`). [Project checklist](CHECKLIST.md)
 
 The planned pipeline uses **CPU-only containers on local Kubernetes (`kind`)** and pretrained models.
 
@@ -56,6 +56,38 @@ Send three made-up P arrivals. After the associator logs an `inserted` event, ch
 kubectl --context kind-quakeshift -n quakeshift exec deployment/associator -- python -m associator.sample_picks
 kubectl --context kind-quakeshift -n quakeshift exec postgres-0 -- psql -U quakeshift -d quakeshift -c "SELECT first_pick_time, station_count, source FROM events WHERE first_pick_time = '2000-01-01T00:00:00Z';"
 ```
+
+## Deploy the ingestor, pickers, and backfill on kind
+
+With Kafka running in kind, build and load the ingestor and picker images, then deploy `k8s/pickers/`. By default `picker-balanced` runs (`replicas: 1`) while `picker-eco` and `picker-performance` stay at `0`, and `ingestor` replays Umbertide once.
+
+```powershell
+docker build -t quakeshift-pickers:local pickers
+docker build -f ingestor/Dockerfile -t quakeshift-ingestor:local .
+kind load docker-image quakeshift-pickers:local quakeshift-ingestor:local --name quakeshift
+kubectl --context kind-quakeshift apply -f k8s/pickers/
+kubectl --context kind-quakeshift -n quakeshift rollout status deployment/picker-balanced --timeout=120s
+kubectl --context kind-quakeshift -n quakeshift rollout status deployment/ingestor --timeout=120s
+```
+
+To switch picker profiles manually, scale the target deployment up and the current one down (for Tyrol, update `CORE_STATIONS` and `REPLAY_CLIP` in [k8s/pickers/configmap.yaml](k8s/pickers/configmap.yaml)):
+
+```powershell
+kubectl --context kind-quakeshift -n quakeshift scale deployment/picker-eco --replicas=1
+kubectl --context kind-quakeshift -n quakeshift rollout status deployment/picker-eco --timeout=120s
+kubectl --context kind-quakeshift -n quakeshift scale deployment/picker-balanced --replicas=0
+```
+
+To run a backfill Job over a recorded UTC period using `EQTransformer`:
+
+```powershell
+(Get-Content k8s/pickers/templates/backfill-job.yaml -Raw).Replace('${PERIOD_ID}','demo').Replace('${BACKFILL_START}','2023-03-09T19:08:00Z').Replace('${BACKFILL_END}','2023-03-09T19:08:30Z') | kubectl --context kind-quakeshift apply -f -
+kubectl --context kind-quakeshift -n quakeshift wait --for=condition=complete job/backfill-demo --timeout=180s
+kubectl --context kind-quakeshift -n quakeshift logs job/backfill-demo
+kubectl --context kind-quakeshift -n quakeshift delete job/backfill-demo
+```
+
+To re-run a fresh replay after PostgreSQL, the associator, and the results API are deployed, restart `deployment/ingestor` (`kubectl --context kind-quakeshift -n quakeshift rollout restart deployment/ingestor`) or run `pytest -v` locally to verify all unit and replay tests.
 
 ## Read results locally
 
