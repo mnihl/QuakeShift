@@ -40,7 +40,7 @@ Use this as one shared list. Either teammate can pick up any unchecked item. Dis
 - [x] Build and deploy the `associator`. Read `picks` with the `associator` group, merge repeated picks within ±0.5 seconds, and apply the three-station rule. Use the agreed PostgreSQL rule to insert or update an event and only commit the Kafka offset after the database write. Add `/health`, `/ready`, and `/metrics`.
 - [x] Add a small synthetic `picks` producer so the associator can be tested before the real picker is ready.
   - Three sample picks produced one event. Pending picks survived an associator restart, saved events survived a database restart, and backfill preserved the original live timing. [Local check](README.md#test-the-associator-locally)
-- [ ] Build and deploy `results-api` with `GET /events` and `GET /history/profiles`. Use a seeded PostgreSQL database to test it independently.
+- [x] Build and deploy `results-api` with `GET /events`, `GET /events/{id}`, and `GET /history/profiles`. Verified filters, pick details, and profile history with sample PostgreSQL rows. [Local setup](README.md#read-results-locally)
 - [ ] Run one known earthquake through the real pipeline on `kind`. Check that the expected event appears in `GET /events`.
 
 ## 3. Show the carbon-aware behavior

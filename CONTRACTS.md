@@ -141,9 +141,9 @@ Every long-running HTTP service exposes:
 
 ### `results-api` (default port `8000`)
 - `GET /` — minimal static HTML/JS operator & results page (shows events, carbon report, current controller status, and calls override/threshold controls).
-- `GET /events?since=&until=&profile=&source=` — list detected earthquakes from PostgreSQL. The source filter uses the first detection's `source`.
+- `GET /events?since=&until=&profile=&source=` — return an array of earthquakes, newest first by first pick time. `since` includes the boundary and `until` excludes it. Use timestamps with a UTC offset. Profile and source refer to the first detection.
 - `GET /events/{id}` — single earthquake with contributing picks.
-- `GET /history/profiles` — profile switch log from `profile_changes`.
+- `GET /history/profiles` — return the profile switch log from `profile_changes`, newest first.
 - `GET /report/carbon` — counterfactual carbon savings report comparing actual emissions & recall against `always-performance` and `always-eco` baselines.
 
 ---

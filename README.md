@@ -4,7 +4,7 @@ QuakeShift is a **carbon-aware earthquake detection system** for *AI Architectur
 
 **Repository:** <https://github.com/mnihl/QuakeShift>
 
-**Current status.** Recordings reach Kafka, and PhaseNet can identify arrivals in the replay. The associator saves events in PostgreSQL from sample picks. [Project checklist](CHECKLIST.md)
+**Current status.** The picker can read recordings from Kafka. The associator saves events in PostgreSQL from sample picks, and the results API reads saved events and mode history. [Project checklist](CHECKLIST.md)
 
 The planned pipeline uses **CPU-only containers on local Kubernetes (`kind`)** and pretrained models.
 
@@ -56,6 +56,22 @@ Send three made-up P arrivals. After the associator logs an `inserted` event, ch
 kubectl --context kind-quakeshift -n quakeshift exec deployment/associator -- python -m associator.sample_picks
 kubectl --context kind-quakeshift -n quakeshift exec postgres-0 -- psql -U quakeshift -d quakeshift -c "SELECT first_pick_time, station_count, source FROM events WHERE first_pick_time = '2000-01-01T00:00:00Z';"
 ```
+
+## Read results locally
+
+With PostgreSQL ready in kind, deploy the API and forward its port.
+
+```powershell
+docker build -t quakeshift-results-api:local results_api
+kind load docker-image quakeshift-results-api:local --name quakeshift
+kubectl --context kind-quakeshift apply -f k8s/results-api/
+kubectl --context kind-quakeshift -n quakeshift rollout status deployment/results-api --timeout=120s
+kubectl --context kind-quakeshift -n quakeshift port-forward svc/results-api 8000:8000
+```
+
+After rebuilding and loading the image, run `kubectl --context kind-quakeshift -n quakeshift rollout restart deployment/results-api` so the service picks up the new build.
+
+Open `http://localhost:8000/events` to see saved detections or `http://localhost:8000/history/profiles` to see mode changes. Use `/events/{id}` for an event's station picks. To see a sample event, run the associator check above.
 
 ## Documentation
 
