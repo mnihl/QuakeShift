@@ -70,6 +70,8 @@ kubectl --context kind-quakeshift -n quakeshift rollout status deployment/picker
 kubectl --context kind-quakeshift -n quakeshift rollout status deployment/ingestor --timeout=120s
 ```
 
+After loading a rebuilt image, restart the deployment that uses it.
+
 To switch picker profiles manually, scale the target deployment up and the current one down (for Tyrol, update `CORE_STATIONS` and `REPLAY_CLIP` in [k8s/pickers/configmap.yaml](k8s/pickers/configmap.yaml)):
 
 ```powershell
@@ -87,7 +89,11 @@ kubectl --context kind-quakeshift -n quakeshift logs job/backfill-demo
 kubectl --context kind-quakeshift -n quakeshift delete job/backfill-demo
 ```
 
-To re-run a fresh replay after PostgreSQL, the associator, and the results API are deployed, restart `deployment/ingestor` (`kubectl --context kind-quakeshift -n quakeshift rollout restart deployment/ingestor`) or run `pytest -v` locally to verify all unit and replay tests.
+Restarting the ingestor (`kubectl --context kind-quakeshift -n quakeshift rollout restart deployment/ingestor`) replays the clip into the same cluster. Saved events keep their original latency.
+
+For a fresh timing run, create a separate cluster with `kind create cluster --name quakeshift-replay --config kind-config.yaml`. Repeat the setup commands with `--name quakeshift-replay` for image loads and `--context kind-quakeshift-replay` for `kubectl`.
+
+Run `python -m pytest` for the local tests.
 
 ## Read results locally
 
