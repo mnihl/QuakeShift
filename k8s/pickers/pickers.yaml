@@ -1,0 +1,184 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: picker-eco
+  namespace: quakeshift
+  labels:
+    app: picker-eco
+    app.kubernetes.io/component: picker
+    quakeshift/profile: eco
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app: picker-eco
+  template:
+    metadata:
+      labels:
+        app: picker-eco
+        app.kubernetes.io/component: picker
+        quakeshift/profile: eco
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9100"
+        prometheus.io/path: /metrics
+    spec:
+      containers:
+        - name: picker
+          image: quakeshift-pickers:local
+          imagePullPolicy: Never
+          env:
+            - name: KAFKA_BOOTSTRAP
+              value: kafka.quakeshift.svc:9092
+            - name: PICKER_PROFILE
+              value: eco
+            - name: OMP_NUM_THREADS
+              value: "1"
+            - name: CORE_STATIONS
+              valueFrom:
+                configMapKeyRef:
+                  name: picker-config
+                  key: CORE_STATIONS
+          ports:
+            - name: metrics
+              containerPort: 9100
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: metrics
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: metrics
+            initialDelaySeconds: 15
+            periodSeconds: 15
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: picker-balanced
+  namespace: quakeshift
+  labels:
+    app: picker-balanced
+    app.kubernetes.io/component: picker
+    quakeshift/profile: balanced
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: picker-balanced
+  template:
+    metadata:
+      labels:
+        app: picker-balanced
+        app.kubernetes.io/component: picker
+        quakeshift/profile: balanced
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9100"
+        prometheus.io/path: /metrics
+    spec:
+      containers:
+        - name: picker
+          image: quakeshift-pickers:local
+          imagePullPolicy: Never
+          env:
+            - name: KAFKA_BOOTSTRAP
+              value: kafka.quakeshift.svc:9092
+            - name: PICKER_PROFILE
+              value: balanced
+            - name: OMP_NUM_THREADS
+              value: "2"
+          ports:
+            - name: metrics
+              containerPort: 9100
+          resources:
+            requests:
+              cpu: 500m
+              memory: 512Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: metrics
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: metrics
+            initialDelaySeconds: 15
+            periodSeconds: 15
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: picker-performance
+  namespace: quakeshift
+  labels:
+    app: picker-performance
+    app.kubernetes.io/component: picker
+    quakeshift/profile: performance
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app: picker-performance
+  template:
+    metadata:
+      labels:
+        app: picker-performance
+        app.kubernetes.io/component: picker
+        quakeshift/profile: performance
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9100"
+        prometheus.io/path: /metrics
+    spec:
+      containers:
+        - name: picker
+          image: quakeshift-pickers:local
+          imagePullPolicy: Never
+          env:
+            - name: KAFKA_BOOTSTRAP
+              value: kafka.quakeshift.svc:9092
+            - name: PICKER_PROFILE
+              value: performance
+            - name: OMP_NUM_THREADS
+              value: "2"
+          ports:
+            - name: metrics
+              containerPort: 9100
+          resources:
+            requests:
+              cpu: 750m
+              memory: 768Mi
+            limits:
+              cpu: 1500m
+              memory: 1536Mi
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: metrics
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: metrics
+            initialDelaySeconds: 15
+            periodSeconds: 15

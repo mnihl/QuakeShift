@@ -1,0 +1,43 @@
+# Backfill Job template — substitute ${PERIOD_ID}, ${BACKFILL_START}, and ${BACKFILL_END} before applying.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: backfill-${PERIOD_ID}
+  namespace: quakeshift
+  labels:
+    app: backfill
+    app.kubernetes.io/component: backfill
+    quakeshift/profile: performance
+spec:
+  ttlSecondsAfterFinished: 3600
+  backoffLimit: 2
+  template:
+    metadata:
+      labels:
+        app: backfill
+        app.kubernetes.io/component: backfill
+        quakeshift/profile: performance
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: backfill
+          image: quakeshift-pickers:local
+          imagePullPolicy: Never
+          env:
+            - name: KAFKA_BOOTSTRAP
+              value: kafka.quakeshift.svc:9092
+            - name: PICKER_MODE
+              value: backfill
+            - name: BACKFILL_START
+              value: "${BACKFILL_START}"
+            - name: BACKFILL_END
+              value: "${BACKFILL_END}"
+            - name: OMP_NUM_THREADS
+              value: "2"
+          resources:
+            requests:
+              cpu: 750m
+              memory: 768Mi
+            limits:
+              cpu: 1500m
+              memory: 1536Mi

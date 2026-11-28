@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ingestor
+  namespace: quakeshift
+  labels:
+    app: ingestor
+    app.kubernetes.io/component: ingestor
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: ingestor
+  template:
+    metadata:
+      labels:
+        app: ingestor
+        app.kubernetes.io/component: ingestor
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9100"
+        prometheus.io/path: /metrics
+    spec:
+      containers:
+        - name: ingestor
+          image: quakeshift-ingestor:local
+          imagePullPolicy: Never
+          env:
+            - name: KAFKA_BOOTSTRAP
+              value: kafka.quakeshift.svc:9092
+            - name: INGESTOR_SERVE
+              value: "true"
+            - name: REPLAY_CLIP
+              valueFrom:
+                configMapKeyRef:
+                  name: picker-config
+                  key: REPLAY_CLIP
+          ports:
+            - name: metrics
+              containerPort: 9100
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: metrics
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: metrics
