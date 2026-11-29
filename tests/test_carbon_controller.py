@@ -162,3 +162,37 @@ def test_reconcile_backfill_schedules_launches_and_completes_job():
     c.reconcile_backfill(conn2, forecast, intensity=100.0, lag=0, now=NOW + timedelta(minutes=5))
     done_sql = [call.args[0] for call in conn2.execute.call_args_list if "status = 'done'" in call.args[0]]
     assert len(done_sql) == 1
+
+
+def test_override_does_not_block_during_slow_profile_switch(monkeypatch):
+    import threading
+    import time
+
+    entered, release = threading.Event(), threading.Event()
+    fake_k8s = Mock()
+
+    def slow_wait(*_args, **_kwargs):
+        entered.set()
+        release.wait(5)
+        return True
+
+    fake_k8s.wait_deployment_ready.side_effect = slow_wait
+    c = ctrl_mod.Controller(k8s=fake_k8s, dsn="unused")
+    fake_conn = Mock()
+    fake_conn.__enter__ = Mock(return_value=fake_conn)
+    fake_conn.__exit__ = Mock(return_value=False)
+    fake_conn.execute.return_value.fetchone.return_value = None
+    monkeypatch.setattr(c, "_connect", Mock(return_value=fake_conn))
+    monkeypatch.setattr(c, "query_kafka_lag", Mock(return_value=0))
+    monkeypatch.setattr(ctrl_mod, "_fetch_json", Mock(side_effect=[{"intensity_gco2_kwh": 90.0}, {"points": []}]))
+
+    worker = threading.Thread(target=c.reconcile_once, args=(NOW,))
+    worker.start()
+    assert entered.wait(2)
+    t0 = time.monotonic()
+    with c.lock:
+        c.override = OverrideState("eco", NOW + timedelta(minutes=10), "fast")
+    assert time.monotonic() - t0 < 0.2
+    release.set()
+    worker.join(timeout=2)
+    assert not worker.is_alive()

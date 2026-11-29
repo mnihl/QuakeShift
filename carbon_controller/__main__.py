@@ -166,9 +166,10 @@ class Controller:
         if to_profile == "eco":
             self.eco_started_at = now
 
-        self.current_profile = to_profile
-        self.current_replicas = replicas
-        self.last_switch_at = now
+        with self.lock:
+            self.current_profile = to_profile
+            self.current_replicas = replicas
+            self.last_switch_at = now
         self._set_profile_gauge(to_profile)
         self.record_profile_change(conn, from_profile, to_profile, intensity, lag, replicas, reason)
         _log(to_profile, reason, from_profile=from_profile, replicas=replicas, intensity=intensity, lag=lag)
@@ -257,42 +258,53 @@ class Controller:
             if self.override is not None and now >= self.override.expires_at:
                 _log(self.current_profile, "override_expired", previous=self.override.profile)
                 self.override = None
+            override = self.override
+            thresholds = Thresholds(**self.thresholds.__dict__)
+            current_profile = self.current_profile
+            current_replicas = self.current_replicas
+            last_switch_at = self.last_switch_at
 
-            intensity_doc = _fetch_json(f"{self.carbon_url}/intensity")
-            forecast_doc = _fetch_json(f"{self.carbon_url}/forecast?hours=24")
-            intensity = float(intensity_doc["intensity_gco2_kwh"])
-            lag = self.query_kafka_lag()
+        intensity_doc = _fetch_json(f"{self.carbon_url}/intensity")
+        forecast_doc = _fetch_json(f"{self.carbon_url}/forecast?hours=24")
+        intensity = float(intensity_doc["intensity_gco2_kwh"])
+        lag = self.query_kafka_lag()
+        high_lag_ticks = self.high_lag_ticks + 1 if lag >= thresholds.lag_scale_up else 0
+        with self.lock:
             self.latest_intensity = intensity
             self.latest_lag = lag
-            self.high_lag_ticks = self.high_lag_ticks + 1 if lag >= self.thresholds.lag_scale_up else 0
+            self.high_lag_ticks = high_lag_ticks
 
-            with self._connect() as conn:
-                self.aftershock_active = self.has_recent_live_event(conn)
-                decision = choose_profile_and_replicas(
-                    self.current_profile,
-                    self.current_replicas,
-                    intensity,
-                    lag,
-                    thresholds=self.thresholds,
-                    now=now,
-                    last_switch_at=self.last_switch_at,
-                    override=self.override,
-                    aftershock_active=self.aftershock_active,
-                    sustained_high_lag=self.high_lag_ticks >= 2,
-                )
+        with self._connect() as conn:
+            aftershock_active = self.has_recent_live_event(conn)
+            with self.lock:
+                self.aftershock_active = aftershock_active
+            decision = choose_profile_and_replicas(
+                current_profile,
+                current_replicas,
+                intensity,
+                lag,
+                thresholds=thresholds,
+                now=now,
+                last_switch_at=last_switch_at,
+                override=override,
+                aftershock_active=aftershock_active,
+                sustained_high_lag=high_lag_ticks >= 2,
+            )
 
-                if decision.profile != self.current_profile:
-                    self.switch_profile(decision.profile, decision.replicas, intensity, lag, decision.reason, now, conn)
-                elif decision.replicas != self.current_replicas:
-                    self.k8s.scale_deployment(f"picker-{self.current_profile}", decision.replicas)
+            if decision.profile != current_profile:
+                self.switch_profile(decision.profile, decision.replicas, intensity, lag, decision.reason, now, conn)
+            elif decision.replicas != current_replicas:
+                self.k8s.scale_deployment(f"picker-{current_profile}", decision.replicas)
+                with self.lock:
                     self.current_replicas = decision.replicas
-                    self.record_profile_change(
-                        conn, self.current_profile, self.current_profile, intensity, lag, decision.replicas, decision.reason,
-                    )
-                    _log(self.current_profile, decision.reason, replicas=decision.replicas, intensity=intensity, lag=lag)
+                self.record_profile_change(
+                    conn, current_profile, current_profile, intensity, lag, decision.replicas, decision.reason,
+                )
+                _log(current_profile, decision.reason, replicas=decision.replicas, intensity=intensity, lag=lag)
 
-                self.reconcile_backfill(conn, forecast_doc.get("points", []), intensity, lag, now)
+            self.reconcile_backfill(conn, forecast_doc.get("points", []), intensity, lag, now)
 
+        with self.lock:
             return {"profile": self.current_profile, "replicas": self.current_replicas, "reason": decision.reason}
 
     def status_snapshot(self) -> dict:
