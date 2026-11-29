@@ -1,0 +1,99 @@
+# Lightweight mock picker Deployments for isolated carbon-controller switching tests (no PyTorch/Kafka needed).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: picker-eco
+  namespace: quakeshift
+  labels:
+    app: picker-eco
+    app.kubernetes.io/component: picker
+    quakeshift/profile: eco
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app: picker-eco
+  template:
+    metadata:
+      labels:
+        app: picker-eco
+        app.kubernetes.io/component: picker
+        quakeshift/profile: eco
+    spec:
+      containers:
+        - name: picker
+          image: python:3.11-slim
+          command: ["python", "-m", "http.server", "9100"]
+          ports:
+            - name: metrics
+              containerPort: 9100
+          readinessProbe:
+            httpGet:
+              path: /
+              port: metrics
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: picker-balanced
+  namespace: quakeshift
+  labels:
+    app: picker-balanced
+    app.kubernetes.io/component: picker
+    quakeshift/profile: balanced
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: picker-balanced
+  template:
+    metadata:
+      labels:
+        app: picker-balanced
+        app.kubernetes.io/component: picker
+        quakeshift/profile: balanced
+    spec:
+      containers:
+        - name: picker
+          image: python:3.11-slim
+          command: ["python", "-m", "http.server", "9100"]
+          ports:
+            - name: metrics
+              containerPort: 9100
+          readinessProbe:
+            httpGet:
+              path: /
+              port: metrics
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: picker-performance
+  namespace: quakeshift
+  labels:
+    app: picker-performance
+    app.kubernetes.io/component: picker
+    quakeshift/profile: performance
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app: picker-performance
+  template:
+    metadata:
+      labels:
+        app: picker-performance
+        app.kubernetes.io/component: picker
+        quakeshift/profile: performance
+    spec:
+      containers:
+        - name: picker
+          image: python:3.11-slim
+          command: ["python", "-m", "http.server", "9100"]
+          ports:
+            - name: metrics
+              containerPort: 9100
+          readinessProbe:
+            httpGet:
+              path: /
+              port: metrics

@@ -52,12 +52,13 @@ Use this as one shared list. Either teammate can pick up any unchecked item. Dis
 
 - [x] Build and deploy `carbon-signal`. Support a repeatable JSON scenario and a free European grid feed such as SMARD or Energy-Charts. Serve `GET /intensity`, `GET /forecast`, and `/metrics`.
   - Added [carbon_signal](carbon_signal/__main__.py) ([default scenario](carbon_signal/scenarios/default.json), [Dockerfile](carbon_signal/Dockerfile), [k8s/carbon-signal/deployment.yaml](k8s/carbon-signal/deployment.yaml)) supporting cyclic scenario replay and the live Fraunhofer Energy-Charts feed (`AT` / EU zones) with automatic fallback, Prometheus `quakeshift_carbon_intensity_gco2_kwh`, unit tests, and CI deployment to `kind`.
-- [ ] Build and deploy `carbon-controller` with Kubernetes permissions for scaling `picker-*` Deployments and managing `backfill-*` Jobs. Use a small mock picker Deployment to test the controller before the real images are ready.
-  - [ ] Switch modes for all three grid levels. Add cooldown and hysteresis, wait for the new picker to be ready before stopping the old one, and roll back if the switch fails.
-  - [ ] Use Kafka lag from Prometheus to scale the active mode from 1 to N replicas. Step down to a lighter mode only if scaling is insufficient, and update the older controller decision to match.
-  - [ ] Boost to `performance` for 10 minutes after a live event is recorded in PostgreSQL.
-  - [ ] Schedule `backfill-<id>` Jobs in the cleanest forecast window before Kafka's seven-day retention expires. Track progress in `backfill_periods`.
-  - [ ] Add `GET /status`, `POST /override`, `DELETE /override`, and `PUT /thresholds`.
+- [x] Build and deploy `carbon-controller` with Kubernetes permissions for scaling `picker-*` Deployments and managing `backfill-*` Jobs. Use a small mock picker Deployment to test the controller before the real images are ready.
+  - [x] Switch modes for all three grid levels. Add cooldown and hysteresis, wait for the new picker to be ready before stopping the old one, and roll back if the switch fails.
+  - [x] Use Kafka lag from Prometheus to scale the active mode from 1 to N replicas. Step down to a lighter mode only if scaling is insufficient, and update the older controller decision to match.
+  - [x] Boost to `performance` for 10 minutes after a live event is recorded in PostgreSQL.
+  - [x] Schedule `backfill-<id>` Jobs in the cleanest forecast window before Kafka's seven-day retention expires. Track progress in `backfill_periods`.
+  - [x] Add `GET /status`, `POST /override`, `DELETE /override`, and `PUT /thresholds`.
+  - Added [carbon_controller](carbon_controller/__main__.py) ([policy](carbon_controller/policy.py), [K8s client](carbon_controller/k8s.py), [Dockerfile](carbon_controller/Dockerfile)), least-privilege RBAC & Deployment in `k8s/carbon-controller/` (plus [mock pickers](k8s/carbon-controller/templates/mock-pickers.yaml)), updated [ADR-005](docs/adr/005-carbon-controller.md), unit tests in [tests/test_carbon_controller.py](tests/test_carbon_controller.py), and CI rollout verification on `kind`.
 - [ ] Add the minimal HTML/JS operator page. Connect the mode and threshold controls to the controller and test them against a stub controller URL. Add `GET /report/carbon` to compare emissions, recall, and estimated cloud compute cost with always-performance and always-eco.
 
 ### Measure and display results

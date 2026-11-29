@@ -129,6 +129,20 @@ kubectl --context kind-quakeshift -n quakeshift port-forward svc/carbon-signal 8
 
 Then open `http://localhost:8001/intensity` or `http://localhost:8001/forecast?hours=24`.
 
+## Run the carbon controller locally
+
+With PostgreSQL, `carbon-signal`, and either `k8s/pickers/` (or lightweight [mock pickers](k8s/carbon-controller/templates/mock-pickers.yaml)) running in `kind`, deploy `carbon-controller` with least-privilege RBAC:
+
+```powershell
+docker build -t quakeshift-carbon-controller:local carbon_controller
+kind load docker-image quakeshift-carbon-controller:local --name quakeshift
+kubectl --context kind-quakeshift apply -f k8s/carbon-controller/
+kubectl --context kind-quakeshift -n quakeshift rollout status deployment/carbon-controller --timeout=120s
+kubectl --context kind-quakeshift -n quakeshift port-forward svc/carbon-controller 8002:8002
+```
+
+Check status (`http://localhost:8002/status`), apply a manual override (`POST /override`), clear it (`DELETE /override`), or adjust bands/cooldown (`PUT /thresholds`).
+
 ## Documentation
 
 - [Project checklist](CHECKLIST.md) for shared tasks and presentation milestones

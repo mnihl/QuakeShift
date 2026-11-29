@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: carbon-controller
+  namespace: quakeshift
+  labels:
+    app: carbon-controller
+    app.kubernetes.io/component: carbon-controller
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: carbon-controller
+  template:
+    metadata:
+      labels:
+        app: carbon-controller
+        app.kubernetes.io/component: carbon-controller
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9100"
+        prometheus.io/path: /metrics
+    spec:
+      serviceAccountName: carbon-controller
+      containers:
+        - name: carbon-controller
+          image: quakeshift-carbon-controller:local
+          imagePullPolicy: Never
+          env:
+            - name: POSTGRES_DSN
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-local
+                  key: POSTGRES_DSN
+            - name: CARBON_SIGNAL_URL
+              value: http://carbon-signal.quakeshift.svc:8001
+            - name: PROMETHEUS_URL
+              value: http://prometheus.quakeshift.svc:9090
+            - name: KAFKA_BOOTSTRAP
+              value: kafka.quakeshift.svc:9092
+            - name: RECONCILE_INTERVAL_SECONDS
+              value: "30"
+          ports:
+            - name: http
+              containerPort: 8002
+            - name: metrics
+              containerPort: 9100
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: carbon-controller
+  namespace: quakeshift
+spec:
+  selector:
+    app: carbon-controller
+  ports:
+    - name: http
+      port: 8002
+      targetPort: http

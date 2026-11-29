@@ -1,38 +1,42 @@
-# ADR-005: Own carbon controller with a simulated signal
+# ADR-005: Own carbon controller with scenario and live grid signals
 
 **Status:** Accepted · **Use cases:** UC2, UC3
 
 ## Context
 
-Something must decide which profile runs, and when back-fill may start. The decision depends on the carbon intensity of the grid and on our SLOs (latency and backlog). For the demo and for repeatable tests, the carbon signal must be controllable.
+Something must decide which profile runs, how many picker replicas are needed, and when back-fill may start. The decision depends on the carbon intensity of the grid, recent earthquake activity, and our latency/backlog SLOs. For the demo and repeatable tests, the carbon signal must be controllable while still supporting real European grid data.
 
 ## Decision
 
-Write a small **carbon controller** service. Every 30 seconds it:
+Write a small **carbon controller** service (`carbon_controller/`). Every 30 seconds it:
 
-1. reads the carbon intensity from the **carbon signal** service (`GET /intensity`), which replays a **scenario file** (for example: clean morning, dirty evening peak),
-2. reads the Kafka lag of the live pickers from Prometheus,
-3. chooses a profile from intensity bands (low → performance, medium → balanced, high → eco),
-4. **SLO guard:** if the lag keeps growing, it steps up one profile even when the grid is dirty,
-5. switches profiles (ADR-004) and starts back-fill when the grid is clean and the lag is low (ADR-006).
-
-A cooldown of a few minutes prevents switching back and forth.
+1. reads the carbon intensity and 24-hour forecast from **carbon-signal** (`GET /intensity`, `GET /forecast`), which replays a repeatable **JSON scenario** or fetches a live European feed (Energy-Charts),
+2. reads the Kafka lag of the `live-pickers` consumer group from Prometheus and checks PostgreSQL for live earthquakes recorded in the last 10 minutes,
+3. evaluates priority rules:
+   - **Manual override** (`POST /override`) takes precedence until expiry or `DELETE /override`,
+   - **Aftershock boost** forces `performance` for 10 minutes after a live earthquake is saved in PostgreSQL,
+   - **SLO lag guard** scales the active picker Deployment horizontally from `1` to `N` replicas when Kafka lag grows; only if lag stays high at `max_replicas` does it **step down** to a lighter, faster profile (`performance → balanced → eco`) to protect the 60-second latency target,
+   - **Carbon bands with hysteresis and cooldown** map low (`< 150 gCO₂/kWh`) → `performance`, medium → `balanced`, high (`≥ 300 gCO₂/kWh`) → `eco`, with a deadband (`±15 gCO₂/kWh`) and cooldown (`180 s`, editable via `PUT /thresholds`) to prevent flapping,
+4. performs safe profile switches (ADR-004): scales the new `picker-*` Deployment up, waits for readiness, scales the old one to `0`, logs the switch to `profile_changes`, and rolls back if the new pods fail to become ready,
+5. schedules `backfill-<id>` Jobs in the cleanest forecast window before Kafka's 7-day retention expires and tracks status in `backfill_periods` (ADR-006).
 
 ## Alternatives
 
 | Option | Why not |
 | --- | --- |
-| KEDA or HPA only | They scale replicas based on load, but cannot choose a model or plan back-fill. |
-| Real grid data only (e.g. SMARD for Austria) | Not repeatable, and the grid may not change during our demo. We can add it later as a second signal source. |
-| Switch profiles by hand | Not carbon-aware. |
+| KEDA or HPA only | They scale replicas based on load, but cannot choose a model, boost for aftershocks, or schedule green back-fill. |
+| Step *up* to a heavier model under lag (original draft) | Heavier models are slower per window and worsen lag; scaling replicas first and stepping *down* under sustained saturation protects latency. |
+| Real grid data only | Not repeatable during a 15-minute demo; supporting both a deterministic JSON scenario and Energy-Charts covers demos and real-world runs. |
+| Switch profiles by hand | Not carbon-aware (kept only as an explicit operator override). |
 
 ## Consequences
 
-- ✅ Simple, explainable rules that we can unit-test.
-- ✅ The same scenario always gives the same switches, so tests and the demo are repeatable.
-- ❌ It is our own code, so bugs here affect the whole system. It only gets Kubernetes permissions for the picker Deployments and back-fill Jobs.
-- ❌ A simulated signal is not real grid data; we label simulated emissions clearly.
+- ✅ Simple, pure policy rules that are fully unit-testable without a cluster.
+- ✅ Same scenario gives repeatable mode switches and back-fill timing for experiments.
+- ✅ Least-privilege Kubernetes RBAC: scoped only to `picker-*` Deployments and `backfill-*` Jobs in `quakeshift`.
+- ❌ Custom controller code must handle rollback and retention deadlines carefully.
+- ❌ Simulated scenario emissions are labelled separately from live Energy-Charts data.
 
 ## Sustainability
 
-This is where carbon awareness happens: heavy work runs when electricity is cleaner, and the SLO guard makes sure we save energy without breaking the latency target.
+This is where carbon awareness happens: heavy models and back-fill shift into clean grid windows, horizontal scaling handles bursts before degrading model quality, and aftershock boost preserves recall right when earthquakes cluster.
