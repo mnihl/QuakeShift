@@ -230,5 +230,151 @@
     "started_at": "2026-11-29T16:46:29+00:00",
     "observation_s": 280,
     "estimated_cluster_energy_kwh": 6.84e-05
+  },
+  {
+    "clip": "tyrol_quiet",
+    "reference_count": 0,
+    "matches": {},
+    "missed": [],
+    "unmatched": [],
+    "recall": null,
+    "precision": null,
+    "live_recall": null,
+    "recovered": [],
+    "live_timings": [],
+    "pipeline_latency_s": {
+      "samples": 0,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "host_energy_kwh": 0.004016771,
+    "host_emissions_gco2e": 1.154171341,
+    "estimated_picker_energy_kwh": 5.3429e-05,
+    "estimated_picker_emissions_gco2e": 0.015035659,
+    "estimated_cluster_energy_kwh": 0.000144148,
+    "estimated_cost_eur": 0.0003801,
+    "picker_emissions_by_phase_gco2e": {
+      "dirty": 0.01318826,
+      "clean": 0.001847398
+    },
+    "mode": "always_performance",
+    "windows": 468,
+    "backfill": null,
+    "started_at": "2026-11-29T21:23:38+00:00",
+    "observation_s": 600,
+    "repeat": 1,
+    "aftershock_boosts": 0
+  },
+  {
+    "clip": "tyrol_quiet",
+    "reference_count": 0,
+    "matches": {},
+    "missed": [],
+    "unmatched": [],
+    "recall": null,
+    "precision": null,
+    "live_recall": null,
+    "recovered": [],
+    "live_timings": [],
+    "pipeline_latency_s": {
+      "samples": 0,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "host_energy_kwh": 0.003384993,
+    "host_emissions_gco2e": 0.953658239,
+    "estimated_picker_energy_kwh": 2.3933e-05,
+    "estimated_picker_emissions_gco2e": 0.003878984,
+    "estimated_cluster_energy_kwh": 0.000124809,
+    "estimated_cost_eur": 0.0002261,
+    "picker_emissions_by_phase_gco2e": {
+      "dirty": 0.001794751,
+      "clean": 0.002084233
+    },
+    "mode": "carbon_aware",
+    "windows": 468,
+    "backfill": {
+      "windows": 342,
+      "picks": 13
+    },
+    "started_at": "2026-11-29T21:34:07+00:00",
+    "observation_s": 600,
+    "repeat": 1,
+    "aftershock_boosts": 0
+  },
+  {
+    "clip": "tyrol_quiet",
+    "reference_count": 0,
+    "matches": {},
+    "missed": [],
+    "unmatched": [],
+    "recall": null,
+    "precision": null,
+    "live_recall": null,
+    "recovered": [],
+    "live_timings": [],
+    "pipeline_latency_s": {
+      "samples": 0,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "host_energy_kwh": 0.003381636,
+    "host_emissions_gco2e": 0.931860616,
+    "estimated_picker_energy_kwh": 3.0153e-05,
+    "estimated_picker_emissions_gco2e": 0.004677477,
+    "estimated_cluster_energy_kwh": 0.000121048,
+    "estimated_cost_eur": 0.0002237,
+    "picker_emissions_by_phase_gco2e": {
+      "dirty": 0.001959335,
+      "clean": 0.002718142
+    },
+    "mode": "carbon_aware",
+    "windows": 468,
+    "backfill": {
+      "windows": 333,
+      "picks": 13
+    },
+    "started_at": "2026-11-29T21:44:34+00:00",
+    "observation_s": 600,
+    "repeat": 2,
+    "aftershock_boosts": 0
+  },
+  {
+    "clip": "tyrol_quiet",
+    "reference_count": 0,
+    "matches": {},
+    "missed": [],
+    "unmatched": [],
+    "recall": null,
+    "precision": null,
+    "live_recall": null,
+    "recovered": [],
+    "live_timings": [],
+    "pipeline_latency_s": {
+      "samples": 0,
+      "median": null,
+      "p95": null,
+      "max": null
+    },
+    "host_energy_kwh": 0.003574998,
+    "host_emissions_gco2e": 0.98394988,
+    "estimated_picker_energy_kwh": 5.7607e-05,
+    "estimated_picker_emissions_gco2e": 0.016346085,
+    "estimated_cluster_energy_kwh": 0.00014697,
+    "estimated_cost_eur": 0.0004355,
+    "picker_emissions_by_phase_gco2e": {
+      "dirty": 0.014413456,
+      "clean": 0.00193263
+    },
+    "mode": "always_performance",
+    "windows": 468,
+    "backfill": null,
+    "started_at": "2026-11-29T21:54:55+00:00",
+    "observation_s": 600,
+    "repeat": 2,
+    "aftershock_boosts": 0
   }
 ]

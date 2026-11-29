@@ -11,18 +11,19 @@ from urllib.parse import urlencode
 
 from evaluator.__main__ import clip_bounds, evaluate
 from scripts.check_replay import wait_for
-from scripts.download_replay import CLIPS
+from scripts.download_replay import CLIPS, QUIET_REPLAY
 
 CONTEXT = "kind-quakeshift-experiments"
 NAMESPACE = "quakeshift"
 MODES = ("carbon_aware", "always_performance", "always_eco")
 PROFILES = ("eco", "balanced", "performance")
+TYROL_CORE = "OE.SQTA,OE.MOTA,OE.WATA,OE.FETA"
 CORE = {
     "umbertide": "IV.ATVO,IV.ATMI,IV.ATFO",
-    "tyrol": "OE.SQTA,OE.MOTA,OE.WATA,OE.FETA",
+    "tyrol": TYROL_CORE,
+    QUIET_REPLAY: TYROL_CORE,
 }
-WINDOWS = {"umbertide": 78, "tyrol": 117}
-DIRTY_SECONDS, CLEAN_SECONDS = 200, 80
+WINDOWS = {"umbertide": 78, "tyrol": 117, QUIET_REPLAY: 468}
 DIRTY_INTENSITY, CLEAN_INTENSITY = 360, 110
 EUR_PER_CPU_HOUR = 0.045
 RESULTS = Path(__file__).resolve().parents[1] / "results_api/replay_results.json"
@@ -30,10 +31,10 @@ CLUSTER_CPU = 'container_cpu_usage_seconds_total{namespace="quakeshift",containe
 PICKER_CPU = 'container_cpu_usage_seconds_total{namespace="quakeshift",container=~"picker|backfill"}'
 
 
-def kubectl(*args, data=None):
+def kubectl(*args, data=None, timeout=210):
     return subprocess.run(
         ["kubectl", "--context", CONTEXT, "-n", NAMESPACE, *args],
-        input=data, text=True, encoding="utf-8", stdout=subprocess.PIPE, check=True, timeout=210,
+        input=data, text=True, encoding="utf-8", stdout=subprocess.PIPE, check=True, timeout=timeout,
     ).stdout
 
 
@@ -52,8 +53,8 @@ def scale(name, replicas):
     kubectl("rollout", "status", f"deployment/{name}", "--timeout=150s")
 
 
-def configure_signal():
-    scenario = {"zone": "AT", "step_seconds": DIRTY_SECONDS, "points": [
+def configure_signal(dirty_seconds):
+    scenario = {"zone": "AT", "step_seconds": dirty_seconds, "points": [
         {"intensity_gco2_kwh": DIRTY_INTENSITY}, {"intensity_gco2_kwh": CLEAN_INTENSITY},
     ]}
     kubectl("apply", "-f", "-", data=json.dumps({
@@ -107,30 +108,51 @@ def logs(target):
 def allocate_energy(kwh, cpu_seconds, host_cpu_seconds):
     if kwh is None or cpu_seconds is None or not host_cpu_seconds:
         return None
-    return round(kwh * min(cpu_seconds / host_cpu_seconds, 1), 7)
+    return kwh * min(cpu_seconds / host_cpu_seconds, 1)
 
 
-def energy_metrics(start, end):
-    dirty_end = start + DIRTY_SECONDS
-    duration = DIRTY_SECONDS + CLEAN_SECONDS
-    host = 'quakeshift_host_energy_kwh_total'
-    dirty = increase(host, DIRTY_SECONDS, dirty_end)
-    clean = increase(host, CLEAN_SECONDS, end)
+def energy_metrics(start, end, dirty_seconds, clean_seconds):
+    duration = dirty_seconds + clean_seconds
+    phases = {}
+    for name, seconds, intensity, finish in (
+        ("dirty", dirty_seconds, DIRTY_INTENSITY, start + dirty_seconds),
+        ("clean", clean_seconds, CLEAN_INTENSITY, end),
+    ):
+        host = increase("quakeshift_host_energy_kwh_total", seconds, finish)
+        picker_cpu = increase(PICKER_CPU, seconds, finish)
+        host_cpu = increase("quakeshift_host_cpu_busy_seconds_total", seconds, finish)
+        picker = allocate_energy(host, picker_cpu, host_cpu)
+        phases[name] = {
+            "host_energy_kwh": host,
+            "host_emissions_gco2e": host * intensity if host is not None else None,
+            "estimated_picker_energy_kwh": picker,
+            "estimated_picker_emissions_gco2e": picker * intensity if picker is not None else None,
+        }
+
+    def total(field):
+        values = [phase[field] for phase in phases.values()]
+        return sum(values) if None not in values else None
+
     picker_cpu = increase(PICKER_CPU, duration, end)
     cluster_cpu = increase(CLUSTER_CPU, duration, end)
     host_cpu = increase("quakeshift_host_cpu_busy_seconds_total", duration, end)
-    kwh = dirty + clean if dirty is not None and clean is not None else None
-    return {
-        "host_energy_kwh": round(kwh, 7) if kwh is not None else None,
-        "host_emissions_gco2e": round(dirty * DIRTY_INTENSITY + clean * CLEAN_INTENSITY, 5) if kwh is not None else None,
-        "estimated_cluster_energy_kwh": allocate_energy(kwh, cluster_cpu, host_cpu),
-        "estimated_picker_energy_kwh": allocate_energy(kwh, picker_cpu, host_cpu),
+    metrics = {
+        field: total(field) for field in phases["dirty"]
+    } | {
+        "estimated_cluster_energy_kwh": allocate_energy(total("host_energy_kwh"), cluster_cpu, host_cpu),
         "estimated_cost_eur": round(picker_cpu / 3600 * EUR_PER_CPU_HOUR, 7) if picker_cpu is not None else None,
+    }
+    return {
+        **{field: round(value, 9) if value is not None else None for field, value in metrics.items()},
+        "picker_emissions_by_phase_gco2e": {
+            name: round(value, 9) if (value := phase["estimated_picker_emissions_gco2e"]) is not None else None
+            for name, phase in phases.items()
+        },
     }
 
 
-def trial(clip, mode):
-    print(f"Starting {clip} {mode}", flush=True)
+def trial(clip, mode, repeat, dirty_seconds, clean_seconds):
+    print(f"Starting {clip} {mode}, run {repeat}", flush=True)
     scale("carbon-controller", 0)
     for profile in PROFILES:
         scale(f"picker-{profile}", 0)
@@ -143,16 +165,22 @@ def trial(clip, mode):
     if mode == "carbon_aware":
         kubectl("scale", "deployment/carbon-controller", "--replicas=1")
 
-    pod = f"replay-{clip}-{mode.replace('_', '-')}"
+    pod = f"replay-{clip}-{mode}".replace("_", "-")
     kubectl("delete", "pod", pod, "--ignore-not-found")
-    kubectl("run", pod, "--image=quakeshift-ingestor:local", "--image-pull-policy=Never", "--restart=Never",
+    tag = "quiet" if clip == QUIET_REPLAY else "local"
+    kubectl("run", pod, f"--image=quakeshift-ingestor:{tag}", "--image-pull-policy=Never", "--restart=Never",
             "--env=KAFKA_BOOTSTRAP=kafka.quakeshift.svc:9092", "--command", "--", "python", "-m", "ingestor.send", clip)
-    kubectl("wait", f"pod/{pod}", "--for=jsonpath={.status.phase}=Succeeded", "--timeout=200s")
+    duration = dirty_seconds + clean_seconds
+    kubectl("wait", f"pod/{pod}", "--for=jsonpath={.status.phase}=Succeeded",
+            f"--timeout={duration}s", timeout=duration + 15)
+    end = start + duration
+    finished = kubectl("get", f"pod/{pod}", "-o", "jsonpath={.status.containerStatuses[0].state.terminated.finishedAt}")
+    if datetime.fromisoformat(finished).timestamp() > end:
+        raise RuntimeError("Replay finished outside the observation window")
     windows = next(log["windows"] for log in logs(pod) if log.get("event") == "done")
     if windows != WINDOWS[clip]:
         raise RuntimeError(f"Expected {WINDOWS[clip]} windows for {clip}, got {windows}")
     wait_for("live picker offsets", lambda: caught_up("live-pickers", "waveforms"), 45)
-    end = start + DIRTY_SECONDS + CLEAN_SECONDS
     backfill = None
     if mode == "carbon_aware":
         job = wait_for("completed backfill", lambda: sql(
@@ -174,33 +202,56 @@ def trial(clip, mode):
     time.sleep(max(0, end + 10 - time.time()))
     lower, upper = clip_bounds(clip)
     events = service("results-api", "http", "/events", since=lower.isoformat(), until=upper.isoformat())
-    return {
+    result = {
         **evaluate(clip, events),
-        **energy_metrics(start, end),
+        **energy_metrics(start, end, dirty_seconds, clean_seconds),
         "mode": mode,
         "windows": windows,
         "backfill": backfill,
         "started_at": datetime.fromtimestamp(start, timezone.utc).isoformat(),
-        "observation_s": DIRTY_SECONDS + CLEAN_SECONDS,
+        "observation_s": duration,
     }
+    if clip == QUIET_REPLAY:
+        boosts = int(sql("SELECT count(*) FROM profile_changes WHERE reason = 'aftershock_boost'"))
+        if events or boosts:
+            raise RuntimeError(f"Quiet replay produced {len(events)} detections and {boosts} aftershock boosts")
+        if result["estimated_picker_emissions_gco2e"] is None:
+            raise RuntimeError("Quiet replay is missing energy samples")
+        result.update(repeat=repeat, aftershock_boosts=boosts)
+    return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--clip", choices=CLIPS)
     parser.add_argument("--mode", choices=MODES)
+    parser.add_argument("--repeat", type=int, choices=range(1, 4), default=1)
+    parser.add_argument("--resume", action="store_true", help="Skip runs already saved to the output file")
     parser.add_argument("--output", type=Path, default=RESULTS)
     args = parser.parse_args()
     # Only this dedicated cluster's replay tables are cleared between trials.
-    configure_signal()
     results = json.loads(args.output.read_text(encoding="utf-8")) if args.output.exists() else []
-    for clip in (args.clip,) if args.clip else CLIPS:
-        for mode in (args.mode,) if args.mode else MODES:
-            result = trial(clip, mode)
-            results = [row for row in results if (row["clip"], row["mode"]) != (clip, mode)]
-            results.append(result)
-            args.output.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
-            print(json.dumps(result), flush=True)
+    clips = (args.clip,) if args.clip else [clip for clip in CLIPS if clip != QUIET_REPLAY]
+    for clip in clips:
+        quiet = clip == QUIET_REPLAY
+        dirty, clean = (420, 180) if quiet else (200, 80)
+        configure_signal(dirty)
+        modes = ("always_performance", "carbon_aware") if quiet else MODES
+        if args.mode:
+            modes = (args.mode,)
+        for repeat in range(1, args.repeat + 1):
+            order = modes if repeat % 2 else reversed(modes)
+            for mode in order:
+                key = (clip, mode, repeat)
+                others = [row for row in results if (row["clip"], row["mode"], row.get("repeat", 1)) != key]
+                if args.resume and len(others) != len(results):
+                    continue
+                result = trial(clip, mode, repeat, dirty, clean)
+                if args.repeat > 1:
+                    result["repeat"] = repeat
+                results = others + [result]
+                args.output.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+                print(json.dumps(result), flush=True)
 
 
 if __name__ == "__main__":

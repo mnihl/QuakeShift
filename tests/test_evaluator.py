@@ -33,3 +33,11 @@ def test_distinguishes_missed_from_recovered():
     assert recovered["live_recall"] == 0
     assert recovered["recovered"] == ["20241031_0000218"]
     assert recovered["pipeline_latency_s"]["samples"] == 0
+
+
+def test_quiet_replay_has_no_catalogue_score():
+    score = evaluate("tyrol_quiet", [event(1, "2024-10-30T02:21:00Z")])
+    assert score["reference_count"] == 0
+    assert score["recall"] is None
+    assert score["precision"] is None
+    assert score["unmatched"] == [1]

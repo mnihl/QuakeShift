@@ -17,6 +17,8 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 ROUTING_URL = "https://geofon.gfz.de/eidaws/routing/1/query"
+TYROL_STATIONS = ("SQTA", "MOTA", "WATA", "WTTA", "FETA", "RETA", "DAVA", "ABTA", "LESA")
+QUIET_REPLAY = "tyrol_quiet"
 CLIPS = {
     "umbertide": {
         "network": "IV",
@@ -27,10 +29,17 @@ CLIPS = {
     },
     "tyrol": {
         "network": "OE",
-        "stations": ("SQTA", "MOTA", "WATA", "WTTA", "FETA", "RETA", "DAVA", "ABTA", "LESA"),
+        "stations": TYROL_STATIONS,
         "start_time": "2024-10-31T19:18:42",
         "end_time": "2024-10-31T19:21:42",
         "filename": "tyrol_20241031.mseed",
+    },
+    QUIET_REPLAY: {
+        "network": "OE",
+        "stations": TYROL_STATIONS,
+        "start_time": "2024-10-30T02:20:00",
+        "end_time": "2024-10-30T02:29:30",
+        "filename": "tyrol_quiet_20241030.mseed",
     },
 }
 

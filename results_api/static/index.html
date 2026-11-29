@@ -89,6 +89,15 @@
     </table>
   </section>
 
+  <section class="card" style="margin-bottom:16px">
+    <h2>Quiet Tyrol Replay</h2>
+    <p class="muted">Picker estimates include backfill. Each run used the same recording and simulated grid.</p>
+    <table>
+      <thead><tr><th>Run</th><th>Mode</th><th>Picker dirty (gCO₂e)</th><th>Picker clean (gCO₂e)</th><th>Picker total (gCO₂e)</th><th>Host total (gCO₂e)</th><th>Backfill windows</th></tr></thead>
+      <tbody id="quietRows"></tbody>
+    </table>
+  </section>
+
   <div class="grid">
     <section class="card">
       <h2>Detected Earthquakes (click row for picks)</h2>
@@ -148,12 +157,13 @@
       const sav = r.savings_vs_always_performance;
       const value = (n, decimals = 2) => n == null ? "—" : n.toFixed(decimals);
       const percent = (n) => n == null ? "—" : `${value(n * 100, 0)}%`;
+      const modes = {carbon_aware: "Carbon-aware", always_performance: "Always performance", always_eco: "Always eco"};
       const difference = sav.emissions_gco2e;
       $("reportSummary").textContent = difference == null
         ? "Host energy uses CodeCarbon. Emissions use the simulated grid intensity."
         : `Estimated host emissions were ${value(Math.abs(difference))} gCO₂e ${difference < 0 ? "higher" : "lower"} than always-performance on matched recordings.`;
       $("reportRows").innerHTML = ["umbertide", "tyrol"].flatMap((clip) =>
-        [["carbon_aware", "Carbon-aware"], ["always_performance", "Always performance"], ["always_eco", "Always eco"]]
+        Object.entries(modes)
           .map(([mode, label]) => {
             const row = r.experiments.find((item) => item.clip === clip && item.mode === mode);
             const cells = row ? `<td>${percent(row.recall)}</td><td>${percent(row.precision)}</td>
@@ -164,6 +174,13 @@
             return `<tr><td>${clip}</td><td>${label}</td>${cells}</tr>`;
           })
       ).join("");
+      $("quietRows").innerHTML = r.quiet_experiments.map((row) => {
+        const phase = row.picker_emissions_by_phase_gco2e ?? {};
+        return `<tr><td>${row.repeat}</td><td>${modes[row.mode]}</td>
+          <td>${value(phase.dirty, 5)}</td><td>${value(phase.clean, 5)}</td>
+          <td>${value(row.estimated_picker_emissions_gco2e, 5)}</td>
+          <td>${value(row.host_emissions_gco2e, 3)}</td><td>${row.backfill?.windows ?? "—"}</td></tr>`;
+      }).join("") || '<tr><td colspan="7" class="muted">Awaiting results</td></tr>';
     }
 
     async function loadEvents() {

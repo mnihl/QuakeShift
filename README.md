@@ -130,7 +130,17 @@ Prometheus reaches the host exporter at `host.docker.internal:9105` on Docker De
 
 Deploy the pipeline, carbon services, and monitoring to a separate `kind` cluster named `quakeshift-experiments`. Load the same local images there and keep the host exporter running. From the repo root, run `python -m scripts.compare_replays`. It clears the results tables in that experiment cluster between runs and saves each score to `results_api/replay_results.json`. Rebuild the results API to show the scores in the console.
 
-Each trial plays the full clip at original speed under the same simulated grid. It observes 200 seconds at 360 gCO₂e/kWh and 80 at 110, including time for backfill. Host readings include other activity on the laptop. CPU shares give separate estimates for QuakeShift's cluster pods and for pickers plus backfill. Cloud cost uses observed picker CPU time and an illustrative €0.045 per CPU-hour.
+Each trial plays the full clip at original speed under the same simulated grid. The earthquake trials observe 200 seconds at 360 gCO₂e/kWh and 80 at 110, including time for backfill. Host readings include other activity on the laptop. CPU shares give separate estimates for QuakeShift's cluster pods and for pickers plus backfill. Cloud cost uses observed picker CPU time and an illustrative €0.045 per CPU-hour.
+
+For the quiet Tyrol comparison, keep the host exporter running and use the same experiment cluster.
+
+```powershell
+docker build -f ingestor/Dockerfile --build-arg QUIET_REPLAY=true -t quakeshift-ingestor:quiet .
+kind load docker-image quakeshift-ingestor:quiet --name quakeshift-experiments
+python -m scripts.compare_replays --clip tyrol_quiet --repeat 2
+```
+
+The nine stations supplied 468 windows from 30 October 2024, 02:20–02:29:30 UTC. EMSC showed no event within 1.5° of the Tyrol reference location for the interval plus one minute on either side. Each trial measures seven dirty minutes and three clean minutes. The report estimates picker and backfill emissions separately for each period and keeps the host total alongside them.
 
 ## CI/CD
 

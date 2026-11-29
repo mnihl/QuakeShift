@@ -98,5 +98,6 @@ Use this as one shared list. Either teammate can pick up any unchecked item. Dis
 ### Experiments and presentation
 
 - [x] Compare always-performance, always-eco, and carbon-aware with backfill on Umbertide and Tyrol. All six runs found their catalogue earthquake in 7.4–8.8 s. [Replay results](results_api/replay_results.json) include host energy, estimated cluster pod and picker energy, simulated emissions, and estimated compute cost.
+  - In two quiet Tyrol comparisons, carbon-aware cut estimated picker and backfill emissions by 71–74% versus always-performance under the simulated grid. Both backfill jobs finished, and no aftershock boost fired.
 - [ ] Write the final report covering the architecture, decisions, UML, trade-offs, energy accounting boundary, and experiment results.
 - [ ] Rehearse the 15-minute presentation and Q&A together so either teammate can explain the system and its results.

@@ -32,7 +32,9 @@ def summarize(rows):
 
 
 def build_carbon_report(events, backfill_periods, measurements, *, measured_host_kwh=None):
-    totals = {key: summarize([row for row in measurements if row["mode"] == mode]) for key, mode in MODES.items()}
+    earthquake_runs = [row for row in measurements if row["reference_count"]]
+    quiet_runs = [row for row in measurements if not row["reference_count"]]
+    totals = {key: summarize([row for row in earthquake_runs if row["mode"] == mode]) for key, mode in MODES.items()}
     actual, performance = totals["actual"], totals["always_performance"]
     comparable = bool(actual["clips"]) and actual["clips"] == performance["clips"]
 
@@ -45,7 +47,7 @@ def build_carbon_report(events, backfill_periods, measurements, *, measured_host
     performance_emissions = performance["emissions_gco2e"]
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "observed_hours": round(sum(row["observation_s"] for row in measurements if row["mode"] == "carbon_aware") / 3600, 4),
+        "observed_hours": round(sum(row["observation_s"] for row in earthquake_runs if row["mode"] == "carbon_aware") / 3600, 4),
         "measured_host_kwh": measured_host_kwh,
         "actual": actual,
         "baselines": {key: totals[key] for key in ("always_performance", "always_eco")},
@@ -54,7 +56,8 @@ def build_carbon_report(events, backfill_periods, measurements, *, measured_host
             "emissions_pct": round(100 * emissions / performance_emissions, 1) if emissions is not None and performance_emissions else None,
             "estimated_cost_eur": difference("estimated_cost_eur"),
         },
-        "experiments": measurements,
+        "experiments": earthquake_runs,
+        "quiet_experiments": quiet_runs,
         "events": {
             "total": len(events),
             "live": sum(event["source"] == "live" for event in events),
@@ -71,7 +74,7 @@ def build_carbon_report(events, backfill_periods, measurements, *, measured_host
 
 class ReplayMetrics:
     def collect(self):
-        rows = read_replay_results()
+        rows = {(row["mode"], row["clip"]): row for row in read_replay_results() if row["reference_count"]}
         for name, description, value in (
             ("recall", "Share of catalogue earthquakes detected", lambda row: row["recall"]),
             ("precision", "Share of detections matched in the catalogue", lambda row: row["precision"]),
@@ -82,7 +85,7 @@ class ReplayMetrics:
             ("backfill_recovered", "Catalogue earthquakes recovered by backfill", lambda row: len(row["recovered"])),
         ):
             metric = GaugeMetricFamily(f"quakeshift_eval_{name}", description, labels=["profile", "clip"])
-            for row in rows:
+            for row in rows.values():
                 sample = value(row)
                 if sample is not None:
                     metric.add_metric([row["mode"], row["clip"]], sample)

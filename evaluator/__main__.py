@@ -10,7 +10,7 @@ from statistics import median, quantiles
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
-from scripts.download_replay import CLIPS
+from scripts.download_replay import CLIPS, QUIET_REPLAY
 
 REFERENCE = Path(__file__).resolve().parents[1] / "data/replay/emsc_reference.csv"
 MATCH_SECONDS = 10
@@ -44,7 +44,7 @@ def evaluate(clip, events):
             row for row in csv.DictReader(file)
             if start <= datetime.fromisoformat(row["origin_time_utc"]) < end
         ]
-    if not reference:
+    if not reference and clip != QUIET_REPLAY:
         raise ValueError(f"No reference earthquakes for {clip}")
     events = [event for event in events if start <= datetime.fromisoformat(event["first_pick_time"]) < end]
     live, _ = match_events(reference, [event for event in events if event["source"] == "live"])
@@ -66,9 +66,9 @@ def evaluate(clip, events):
         "matches": {reference_id: event["id"] for reference_id, (event, _) in matches.items()},
         "missed": [row["event_id"] for row in reference if row["event_id"] not in matches],
         "unmatched": [event["id"] for event in events if event["id"] not in used],
-        "recall": len(matches) / len(reference),
-        "precision": len(matches) / len(events) if events else None,
-        "live_recall": len(live) / len(reference),
+        "recall": len(matches) / len(reference) if reference else None,
+        "precision": len(matches) / len(events) if reference and events else None,
+        "live_recall": len(live) / len(reference) if reference else None,
         "recovered": sorted(matches.keys() - live.keys()),
         "live_timings": timings,
         "pipeline_latency_s": {
