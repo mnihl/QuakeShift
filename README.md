@@ -113,6 +113,8 @@ Open `http://localhost:8000/` for the operator console (events, carbon savings r
 
 ## CI/CD
 
+After a fresh replay, run `python -m evaluator umbertide` (or `tyrol`) with the results API on port 8000. It scores events against EMSC using the closest first arrival within 10 seconds. Use `kubectl logs -n quakeshift job/evaluator` for the same check in CI.
+
 [GitHub Actions](.github/workflows/ci.yml) lints and tests changes. On `main`, it also builds the images, deploys them to a fresh kind cluster, and checks Umbertide with a picker restart. Passing images are published to GitHub Container Registry with the commit hash.
 
 ## Run the carbon signal locally
