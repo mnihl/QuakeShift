@@ -144,7 +144,7 @@ Every long-running HTTP service exposes:
 - `GET /events?since=&until=&profile=&source=` — return an array of earthquakes, newest first by first pick time. `since` includes the boundary and `until` excludes it. Use timestamps with a UTC offset. Profile and source refer to the first detection.
 - `GET /events/{id}` — single earthquake with contributing picks.
 - `GET /history/profiles` — return the profile switch log from `profile_changes`, newest first.
-- `GET /report/carbon` — counterfactual carbon savings report comparing actual emissions & recall against `always-performance` and `always-eco` baselines.
+- `GET /report/carbon` — recorded replay scores and energy estimates for carbon-aware, always-performance, and always-eco runs.
 
 ---
 
@@ -185,4 +185,4 @@ For the Tyrol replay, use `OE.SQTA,OE.MOTA,OE.WATA,OE.FETA` for `CORE_STATIONS`.
 - `quakeshift_active_profile` (Gauge, label: `profile` — `1` for active, `0` otherwise)
 - `quakeshift_carbon_intensity_gco2_kwh` (Gauge, label: `source`)
 - `quakeshift_host_energy_kwh_total` (Counter, exported by host-side CodeCarbon exporter)
-- `quakeshift_eval_recall` / `quakeshift_eval_precision` / `quakeshift_eval_detection_delay_seconds` (Gauges, label: `profile`, exported by evaluator)
+- `quakeshift_eval_recall` / `quakeshift_eval_precision` / `quakeshift_eval_detection_delay_seconds` (Gauges, labels: `profile` for the experiment mode and `clip` for the recording, served from evaluator results)

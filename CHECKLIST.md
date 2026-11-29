@@ -64,10 +64,10 @@ Use this as one shared list. Either teammate can pick up any unchecked item. Dis
 
 ### Measure and display results
 
-- [ ] Set up Prometheus under `k8s/monitoring/prometheus/` with a Deployment, Service, and RBAC. Configure pod discovery using `prometheus.io/scrape: "true"` annotations, cAdvisor metrics, and a host CodeCarbon scrape target.
-- [ ] Set up Grafana under `k8s/monitoring/grafana/` with a Deployment, Service, provisioned Prometheus datasource, and ConfigMap loading JSON from `monitoring/grafana/dashboards/`.
-- [ ] Run CodeCarbon on the host and export `quakeshift_host_energy_kwh_total` to Prometheus. Use cAdvisor CPU time and PromQL to estimate each pod's share. Document what the host estimate includes and how the picker share is calculated.
-- [ ] Build the evaluator as a Kubernetes Job. Compare detections against the EMSC reference CSV for recall, precision, detection delay, and backfill recovery. Export the results to Prometheus.
+- [x] Deploy Prometheus with pod discovery, cAdvisor, and the host CodeCarbon target. Verified all three scrape jobs on `kind`.
+- [x] Deploy Grafana with its Prometheus datasource and the [QuakeShift dashboard](k8s/monitoring/grafana/dashboards/quakeshift.json).
+- [x] Run CodeCarbon on the host and export `quakeshift_host_energy_kwh_total`. Use cAdvisor CPU time to estimate the cluster pod and picker shares. [Measurement guide](README.md#monitor-quakeshift)
+- [x] Build the evaluator Job. Score catalogue matches, precision, detection delay, and backfill recovery. Publish the saved scores to Prometheus through `results-api`.
 - [ ] Add `ai-pipeline.json` with pick rate by phase and mode, confidence distribution, inference and stage latency, Kafka throughput and lag, recall and precision, and backfill recovery.
 - [ ] Add `system-energy.json` with cluster and picker kWh and gCO₂e, pipeline p95 against the 60-second target, active mode and switches, Kafka lag and replica counts. Add alerts for growing lag, stale stations, and failed switches.
 
@@ -97,6 +97,6 @@ Use this as one shared list. Either teammate can pick up any unchecked item. Dis
 
 ### Experiments and presentation
 
-- [ ] Compare always-performance, always-eco, and carbon-aware with backfill on the same recordings. Record recall, p95 pipeline latency, cluster and picker kWh separately, gCO₂e, and estimated cloud compute cost.
+- [x] Compare always-performance, always-eco, and carbon-aware with backfill on Umbertide and Tyrol. All six runs found their catalogue earthquake in 7.4–8.8 s. [Replay results](results_api/replay_results.json) include host energy, estimated cluster pod and picker energy, simulated emissions, and estimated compute cost.
 - [ ] Write the final report covering the architecture, decisions, UML, trade-offs, energy accounting boundary, and experiment results.
 - [ ] Rehearse the 15-minute presentation and Q&A together so either teammate can explain the system and its results.

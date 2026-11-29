@@ -1,0 +1,234 @@
+[
+  {
+    "clip": "umbertide",
+    "reference_count": 1,
+    "matches": {
+      "20230309_0000266": 1
+    },
+    "missed": [],
+    "unmatched": [
+      2
+    ],
+    "recall": 1.0,
+    "precision": 0.5,
+    "live_recall": 1.0,
+    "recovered": [],
+    "live_timings": [
+      {
+        "reference_id": "20230309_0000266",
+        "profile": "eco",
+        "pipeline_latency_s": 8.780583,
+        "origin_to_commit_s": 11.091
+      }
+    ],
+    "pipeline_latency_s": {
+      "samples": 1,
+      "median": 8.780583,
+      "p95": 8.780583,
+      "max": 8.780583
+    },
+    "host_energy_kwh": 0.0016068,
+    "host_emissions_gco2e": 0.46828,
+    "estimated_picker_energy_kwh": 1.79e-05,
+    "estimated_cost_eur": 0.0001485,
+    "mode": "carbon_aware",
+    "windows": 78,
+    "backfill": {
+      "windows": 48,
+      "picks": 78
+    },
+    "started_at": "2026-11-29T16:21:08+00:00",
+    "observation_s": 280,
+    "estimated_cluster_energy_kwh": 9.94e-05
+  },
+  {
+    "clip": "umbertide",
+    "reference_count": 1,
+    "matches": {
+      "20230309_0000266": 2
+    },
+    "missed": [],
+    "unmatched": [
+      1
+    ],
+    "recall": 1.0,
+    "precision": 0.5,
+    "live_recall": 1.0,
+    "recovered": [],
+    "live_timings": [
+      {
+        "reference_id": "20230309_0000266",
+        "profile": "performance",
+        "pipeline_latency_s": 7.370425,
+        "origin_to_commit_s": 9.71
+      }
+    ],
+    "pipeline_latency_s": {
+      "samples": 1,
+      "median": 7.370425,
+      "p95": 7.370425,
+      "max": 7.370425
+    },
+    "host_energy_kwh": 0.0014852,
+    "host_emissions_gco2e": 0.42917,
+    "estimated_picker_energy_kwh": 7.7e-06,
+    "estimated_cost_eur": 6.51e-05,
+    "mode": "always_performance",
+    "windows": 78,
+    "backfill": null,
+    "started_at": "2026-11-29T16:26:07+00:00",
+    "observation_s": 280,
+    "estimated_cluster_energy_kwh": 6.97e-05
+  },
+  {
+    "clip": "umbertide",
+    "reference_count": 1,
+    "matches": {
+      "20230309_0000266": 1
+    },
+    "missed": [],
+    "unmatched": [],
+    "recall": 1.0,
+    "precision": 1.0,
+    "live_recall": 1.0,
+    "recovered": [],
+    "live_timings": [
+      {
+        "reference_id": "20230309_0000266",
+        "profile": "eco",
+        "pipeline_latency_s": 7.529627,
+        "origin_to_commit_s": 9.84
+      }
+    ],
+    "pipeline_latency_s": {
+      "samples": 1,
+      "median": 7.529627,
+      "p95": 7.529627,
+      "max": 7.529627
+    },
+    "host_energy_kwh": 0.0014143,
+    "host_emissions_gco2e": 0.40396,
+    "estimated_picker_energy_kwh": 2.4e-06,
+    "estimated_cost_eur": 1.85e-05,
+    "mode": "always_eco",
+    "windows": 78,
+    "backfill": null,
+    "started_at": "2026-11-29T16:31:16+00:00",
+    "observation_s": 280,
+    "estimated_cluster_energy_kwh": 6.87e-05
+  },
+  {
+    "clip": "tyrol",
+    "reference_count": 1,
+    "matches": {
+      "20241031_0000218": 1
+    },
+    "missed": [],
+    "unmatched": [],
+    "recall": 1.0,
+    "precision": 1.0,
+    "live_recall": 1.0,
+    "recovered": [],
+    "live_timings": [
+      {
+        "reference_id": "20241031_0000218",
+        "profile": "eco",
+        "pipeline_latency_s": 8.101114,
+        "origin_to_commit_s": 9.641
+      }
+    ],
+    "pipeline_latency_s": {
+      "samples": 1,
+      "median": 8.101114,
+      "p95": 8.101114,
+      "max": 8.101114
+    },
+    "host_energy_kwh": 0.0014655,
+    "host_emissions_gco2e": 0.42062,
+    "estimated_picker_energy_kwh": 1.96e-05,
+    "estimated_cost_eur": 0.0001467,
+    "mode": "carbon_aware",
+    "windows": 117,
+    "backfill": {
+      "windows": 72,
+      "picks": 59
+    },
+    "started_at": "2026-11-29T16:36:20+00:00",
+    "observation_s": 280,
+    "estimated_cluster_energy_kwh": 9.5e-05
+  },
+  {
+    "clip": "tyrol",
+    "reference_count": 1,
+    "matches": {
+      "20241031_0000218": 1
+    },
+    "missed": [],
+    "unmatched": [],
+    "recall": 1.0,
+    "precision": 1.0,
+    "live_recall": 1.0,
+    "recovered": [],
+    "live_timings": [
+      {
+        "reference_id": "20241031_0000218",
+        "profile": "performance",
+        "pipeline_latency_s": 8.0394,
+        "origin_to_commit_s": 9.599
+      }
+    ],
+    "pipeline_latency_s": {
+      "samples": 1,
+      "median": 8.0394,
+      "p95": 8.0394,
+      "max": 8.0394
+    },
+    "host_energy_kwh": 0.0013981,
+    "host_emissions_gco2e": 0.40555,
+    "estimated_picker_energy_kwh": 1.2e-05,
+    "estimated_cost_eur": 9.41e-05,
+    "mode": "always_performance",
+    "windows": 117,
+    "backfill": null,
+    "started_at": "2026-11-29T16:41:19+00:00",
+    "observation_s": 280,
+    "estimated_cluster_energy_kwh": 8.02e-05
+  },
+  {
+    "clip": "tyrol",
+    "reference_count": 1,
+    "matches": {
+      "20241031_0000218": 1
+    },
+    "missed": [],
+    "unmatched": [],
+    "recall": 1.0,
+    "precision": 1.0,
+    "live_recall": 1.0,
+    "recovered": [],
+    "live_timings": [
+      {
+        "reference_id": "20241031_0000218",
+        "profile": "eco",
+        "pipeline_latency_s": 8.162919,
+        "origin_to_commit_s": 9.693
+      }
+    ],
+    "pipeline_latency_s": {
+      "samples": 1,
+      "median": 8.162919,
+      "p95": 8.162919,
+      "max": 8.162919
+    },
+    "host_energy_kwh": 0.0014137,
+    "host_emissions_gco2e": 0.40924,
+    "estimated_picker_energy_kwh": 2.7e-06,
+    "estimated_cost_eur": 2.11e-05,
+    "mode": "always_eco",
+    "windows": 117,
+    "backfill": null,
+    "started_at": "2026-11-29T16:46:29+00:00",
+    "observation_s": 280,
+    "estimated_cluster_energy_kwh": 6.84e-05
+  }
+]

@@ -13,15 +13,16 @@ import psycopg
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request as FastAPIRequest, Response
 from fastapi.responses import HTMLResponse
-from prometheus_client import CONTENT_TYPE_LATEST, Counter, generate_latest, start_http_server
+from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, Counter, generate_latest, start_http_server
 from psycopg.errors import UndefinedTable
 from psycopg.rows import dict_row
 from pydantic import AwareDatetime
 
-from results_api.report import build_carbon_report
+from results_api.report import ReplayMetrics, build_carbon_report, read_replay_results
 
 app = FastAPI(title="QuakeShift Results API")
 REQUESTS = Counter("quakeshift_results_api_requests_total", "Results API requests", ("route", "status"))
+REGISTRY.register(ReplayMetrics())
 DATA_ROUTES = {"/events", "/events/{event_id}", "/history/profiles", "/report/carbon"}
 INDEX_HTML = Path(__file__).resolve().parent / "static" / "index.html"
 EVENT_COLUMNS = """
@@ -154,12 +155,9 @@ def profile_history():
 
 @app.get("/report/carbon")
 def carbon_report():
-    changes = fetch_rows(
-        "SELECT changed_at, to_profile, carbon_intensity, replicas FROM profile_changes ORDER BY changed_at ASC, id ASC"
-    )
     events = fetch_rows("SELECT detected_by_profile, source, updated_by FROM events")
-    backfills = fetch_rows("SELECT period_start, period_end, status FROM backfill_periods")
-    return build_carbon_report(changes, events, backfills, measured_host_kwh=fetch_host_energy_kwh())
+    backfills = fetch_rows("SELECT status FROM backfill_periods")
+    return build_carbon_report(events, backfills, read_replay_results(), measured_host_kwh=fetch_host_energy_kwh())
 
 
 @app.get("/controller/status")

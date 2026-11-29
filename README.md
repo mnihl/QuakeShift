@@ -126,6 +126,12 @@ From another terminal, apply `kubectl apply -k k8s/monitoring/prometheus` and `k
 
 Prometheus reaches the host exporter at `host.docker.internal:9105` on Docker Desktop. For other setups, update the host target in [prometheus.yml](k8s/monitoring/prometheus/prometheus.yml). CodeCarbon estimates host CPU, GPU, and RAM energy. The picker estimate allocates a share using pod CPU time divided by host busy CPU time.
 
+## Compare processing modes
+
+Deploy the pipeline, carbon services, and monitoring to a separate `kind` cluster named `quakeshift-experiments`. Load the same local images there and keep the host exporter running. From the repo root, run `python -m scripts.compare_replays`. It clears the results tables in that experiment cluster between runs and saves each score to `results_api/replay_results.json`. Rebuild the results API to show the scores in the console.
+
+Each trial plays the full clip at original speed under the same simulated grid. It observes 200 seconds at 360 gCO₂e/kWh and 80 at 110, including time for backfill. Host readings include other activity on the laptop. CPU shares give separate estimates for QuakeShift's cluster pods and for pickers plus backfill. Cloud cost uses observed picker CPU time and an illustrative €0.045 per CPU-hour.
+
 ## CI/CD
 
 [GitHub Actions](.github/workflows/ci.yml) lints and tests changes. On `main`, it also builds the images, deploys them to a fresh kind cluster, and checks Umbertide with a picker restart. Passing images are published to GitHub Container Registry with the commit hash.

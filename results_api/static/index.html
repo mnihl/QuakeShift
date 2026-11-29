@@ -81,10 +81,10 @@
   </div>
 
   <section class="card" style="margin-bottom:16px">
-    <h2>Carbon Savings Report (Actual vs Baselines)</h2>
+    <h2>Replay Comparison</h2>
     <div id="reportSummary" class="muted" style="margin-bottom:8px">Loading…</div>
     <table>
-      <thead><tr><th>Scenario</th><th>Energy (kWh)</th><th>Emissions (gCO₂e)</th><th>Recall (%)</th><th>Est. Cloud Cost (€)</th></tr></thead>
+      <thead><tr><th>Recording</th><th>Mode</th><th>Recall</th><th>Precision</th><th>Latency p95 (s)</th><th>Host (kWh)</th><th>Cluster pods est. (kWh)</th><th>Picker est. (kWh)</th><th>Host (gCO₂e)</th><th>CPU cost est. (€)</th></tr></thead>
       <tbody id="reportRows"></tbody>
     </table>
   </section>
@@ -146,15 +146,23 @@
     async function loadReport() {
       const r = await api("/report/carbon");
       const sav = r.savings_vs_always_performance;
-      $("reportSummary").textContent =
-        `Observed ${r.observed_hours} h · Saved ${sav.emissions_gco2e} gCO₂e (${sav.emissions_pct}%) and €${sav.estimated_cost_eur} vs always-performance · Events: ${r.events.total} (live ${r.events.live}, backfill added ${r.events.backfill_added})`;
-      const rows = [
-        ["Actual (Carbon-Aware)", r.actual],
-        ["Always Performance", r.baselines.always_performance],
-        ["Always Eco", r.baselines.always_eco],
-      ];
-      $("reportRows").innerHTML = rows.map(([label, b]) =>
-        `<tr><td>${label}</td><td>${b.energy_kwh}</td><td>${b.emissions_gco2e}</td><td>${b.recall_pct ?? "—"}</td><td>${b.estimated_cost_eur}</td></tr>`
+      const value = (n, decimals = 2) => n == null ? "—" : n.toFixed(decimals);
+      const percent = (n) => n == null ? "—" : `${value(n * 100, 0)}%`;
+      const difference = sav.emissions_gco2e;
+      $("reportSummary").textContent = difference == null
+        ? "Host energy uses CodeCarbon. Emissions use the simulated grid intensity."
+        : `Estimated host emissions were ${value(Math.abs(difference))} gCO₂e ${difference < 0 ? "higher" : "lower"} than always-performance on matched recordings.`;
+      $("reportRows").innerHTML = ["umbertide", "tyrol"].flatMap((clip) =>
+        [["carbon_aware", "Carbon-aware"], ["always_performance", "Always performance"], ["always_eco", "Always eco"]]
+          .map(([mode, label]) => {
+            const row = r.experiments.find((item) => item.clip === clip && item.mode === mode);
+            const cells = row ? `<td>${percent(row.recall)}</td><td>${percent(row.precision)}</td>
+              <td>${value(row.pipeline_latency_s.p95)}</td><td>${value(row.host_energy_kwh, 5)}</td>
+              <td>${value(row.estimated_cluster_energy_kwh, 5)}</td>
+              <td>${value(row.estimated_picker_energy_kwh, 5)}</td><td>${value(row.host_emissions_gco2e, 3)}</td>
+              <td>${value(row.estimated_cost_eur, 6)}</td>` : '<td colspan="8" class="muted">Awaiting results</td>';
+            return `<tr><td>${clip}</td><td>${label}</td>${cells}</tr>`;
+          })
       ).join("");
     }
 

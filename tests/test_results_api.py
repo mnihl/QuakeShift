@@ -1,6 +1,6 @@
 import json
 import threading
-from datetime import datetime, timezone
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import Mock
 
@@ -58,29 +58,30 @@ def test_operator_page_and_carbon_report(monkeypatch):
     assert "QuakeShift Operator Console" in page
     assert "/controller/override" in page and "/controller/thresholds" in page and "/report/carbon" in page
 
-    now = datetime(2026, 11, 29, 14, 0, tzinfo=timezone.utc)
-    changes = [
-        {"changed_at": "2026-11-29T12:00:00Z", "from_profile": "balanced", "to_profile": "eco", "carbon_intensity": 360.0, "replicas": 1},
-        {"changed_at": "2026-11-29T13:00:00Z", "from_profile": "eco", "to_profile": "performance", "carbon_intensity": 100.0, "replicas": 1},
-    ]
     events = [
         {"detected_by_profile": "performance", "source": "live", "updated_by": "live"},
         {"detected_by_profile": "performance", "source": "backfill", "updated_by": "backfill"},
     ]
-    backfills = [{"period_start": "2026-11-29T12:00:00Z", "period_end": "2026-11-29T13:00:00Z", "status": "done"}]
+    backfills = [{"status": "done"}]
+    measured = {
+        "clip": "umbertide", "mode": "carbon_aware", "reference_count": 1, "matches": {"emsc": 7},
+        "observation_s": 260, "host_energy_kwh": 0.01, "host_emissions_gco2e": 2, "estimated_cost_eur": 0.001,
+    }
+    baseline = dict(measured, mode="always_performance", matches={}, host_emissions_gco2e=4)
+    report = build_carbon_report(events, backfills, [measured, baseline])
+    assert report["actual"]["recall_pct"] == 100
+    assert report["baselines"]["always_performance"]["recall_pct"] == 0
+    assert report["baselines"]["always_eco"]["recall_pct"] is None
+    assert report["savings_vs_always_performance"]["emissions_pct"] == 50
+    other_clip = build_carbon_report(events, backfills, [measured, dict(baseline, clip="tyrol")])
+    assert other_clip["savings_vs_always_performance"]["emissions_pct"] is None
 
-    report = build_carbon_report(changes, events, backfills, now=now)
-    assert report["observed_hours"] == 2.0
-    assert report["actual"]["emissions_gco2e"] < report["baselines"]["always_performance"]["emissions_gco2e"]
-    assert report["actual"]["emissions_gco2e"] > report["baselines"]["always_eco"]["emissions_gco2e"]
-    assert report["savings_vs_always_performance"]["emissions_pct"] > 50.0
-    assert report["actual"]["recall_pct"] == 100.0 and report["baselines"]["always_eco"]["recall_pct"] == 50.0
-    assert report["savings_vs_always_performance"]["estimated_cost_eur"] > 0
-
-    monkeypatch.setattr(api, "fetch_rows", Mock(side_effect=[changes, events, backfills]))
+    monkeypatch.setattr(api, "fetch_rows", Mock(side_effect=[events, backfills]))
+    monkeypatch.setattr(api, "read_replay_results", Mock(return_value=[]))
     monkeypatch.setattr(api, "fetch_host_energy_kwh", Mock(return_value=None))
     endpoint_report = api.carbon_report()
     assert endpoint_report["events"]["backfill_added"] == 1 and endpoint_report["backfill_periods"]["done"] == 1
+    assert endpoint_report["actual"]["recall_pct"] is None
 
 
 def test_controller_proxy_against_stub_controller_url(monkeypatch):
