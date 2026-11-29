@@ -111,9 +111,22 @@ After rebuilding and loading the image, run `kubectl --context kind-quakeshift -
 
 Open `http://localhost:8000/` for the operator console (events, carbon savings report, mode overrides, and threshold controls), `http://localhost:8000/events` for saved detections, `http://localhost:8000/report/carbon` for the baseline comparison, or `http://localhost:8000/history/profiles` for mode changes. Use `/events/{id}` for an event's station picks. To see a sample event, run the associator check above.
 
-## CI/CD
+## Score a replay
 
 After a fresh replay, run `python -m evaluator umbertide` (or `tyrol`) with the results API on port 8000. It scores events against EMSC using the closest first arrival within 10 seconds. Use `kubectl logs -n quakeshift job/evaluator` for the same check in CI.
+
+## Monitor QuakeShift
+
+```powershell
+python -m pip install -r monitoring/requirements.txt
+python -m monitoring.host_energy
+```
+
+From another terminal, apply `kubectl apply -k k8s/monitoring/prometheus` and `kubectl apply -k k8s/monitoring/grafana`. Run `kubectl -n quakeshift port-forward svc/grafana 3000:3000` and open the QuakeShift dashboard.
+
+Prometheus reaches the host exporter at `host.docker.internal:9105` on Docker Desktop. For other setups, update the host target in [prometheus.yml](k8s/monitoring/prometheus/prometheus.yml). CodeCarbon estimates host CPU, GPU, and RAM energy. The picker estimate allocates a share using pod CPU time divided by host busy CPU time.
+
+## CI/CD
 
 [GitHub Actions](.github/workflows/ci.yml) lints and tests changes. On `main`, it also builds the images, deploys them to a fresh kind cluster, and checks Umbertide with a picker restart. Passing images are published to GitHub Container Registry with the commit hash.
 

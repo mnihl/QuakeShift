@@ -109,7 +109,7 @@ Targets are a first draft; we check them on replayed data.
 
 ### Carbon metrics
 
-CodeCarbon runs inside every picker and the back-fill job and estimates their energy use (kWh). We multiply this by the carbon intensity of the scenario (gCO₂/kWh) to get emissions. We report energy and gCO₂e **per station-hour** and **per detected earthquake**, including idle time and back-fill. Inside containers CodeCarbon can only estimate energy, so we compare profiles with each other rather than claim exact values.
+CodeCarbon runs on the host and estimates CPU, GPU and RAM energy. Prometheus uses container CPU time from cAdvisor to estimate the share used by the pickers and backfill. Replay emissions multiply host energy by the simulated grid intensity for each part of the run.
 
 ## 4. Architecture decisions
 

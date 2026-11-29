@@ -8,7 +8,7 @@ We must report carbon metrics and show dashboards for system health and model be
 
 ## Decision
 
-- **CodeCarbon** runs inside every picker and the back-fill job and estimates energy (kWh). Emissions = energy × carbon intensity of the scenario (gCO₂/kWh).
+- **CodeCarbon** runs on the host and estimates CPU, GPU, and RAM energy. Prometheus uses cAdvisor pod CPU time as a share of host busy CPU time to estimate picker and backfill energy. Replay emissions use the scenario's carbon intensity.
 - Every service exposes **`/metrics`**: latency, Kafka lag, active profile, CPU, memory, energy, emissions, and the evaluator's recall and precision.
 - **Prometheus** collects the metrics; **Grafana** shows dashboards and alerts (lag keeps growing, a station stops sending, a switch fails).
 - We report energy and gCO₂e **per station-hour** and **per detected earthquake**.
@@ -26,7 +26,7 @@ We must report carbon metrics and show dashboards for system health and model be
 
 - ✅ Standard tools that are well documented and easy to demo.
 - ✅ The same metrics serve the dashboards, the alerts and the controller.
-- ❌ CodeCarbon only **estimates** energy inside containers, so we compare profiles with each other and do not claim exact values.
+- Host energy includes other activity on the machine. The CPU share approximates energy attribution and includes the backfill job.
 - ❌ Prometheus and Grafana use some CPU and memory themselves.
 
 ## Sustainability

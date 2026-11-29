@@ -1,0 +1,174 @@
+{
+  "title": "QuakeShift",
+  "uid": "quakeshift",
+  "schemaVersion": 39,
+  "refresh": "10s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Kafka lag",
+      "description": "Unprocessed waveform windows",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(kafka_consumergroup_lag{consumergroup=\"live-pickers\",topic=\"waveforms\"})"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Active picker",
+      "description": "1 means active",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (profile) (quakeshift_active_profile)"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Detection latency (p95)",
+      "description": "60 second target. See the evaluator for individual replay timings.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, profile) (rate(quakeshift_pipeline_latency_seconds_bucket{stage=\"end_to_end\"}[10m])))"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Host energy (last 5 min)",
+      "description": "Host CPU, GPU and RAM as estimated by CodeCarbon",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "increase(quakeshift_host_energy_kwh_total[5m])"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Picker and backfill energy estimate (last 5 min)",
+      "description": "Host energy × share of host busy CPU time",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "increase(quakeshift_host_energy_kwh_total[5m]) * clamp_max(sum(increase(container_cpu_usage_seconds_total{namespace=\"quakeshift\",container=~\"picker|backfill\"}[5m])) / (increase(quakeshift_host_cpu_busy_seconds_total[5m]) > 0), 1)"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Grid intensity",
+      "description": "Scenario or live grid feed",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:gCO₂e/kWh"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (source) (quakeshift_carbon_intensity_gco2_kwh)"
+        }
+      ]
+    }
+  ]
+}
