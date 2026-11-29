@@ -63,6 +63,7 @@ def start_probe_server(port, ready_event):
 
 def process_window_message(
     window, picker, producer, *, source="live", picks_topic="picks", period_start=None, period_end=None,
+    backfill_period_id=None,
 ):
     """Run picker on one `waveforms` window dict, produce picks to Kafka, flush, and record metrics."""
     if window.get("ingested_at"):
@@ -78,6 +79,8 @@ def process_window_message(
     failures = []
     replay_offset = str(float(window.get("replay_offset_s", 0.0)))
     for pick in picks:
+        if backfill_period_id is not None:
+            pick["backfill_period_id"] = backfill_period_id
         producer.produce(
             picks_topic,
             key=pick["station"],
@@ -156,7 +159,8 @@ def run_live(bootstrap, profile, *, ready_event, stop_event):
         producer.flush(10)
 
 
-def _drain_backfill(consumer, producer, picker, targets, period_start, period_end, *, max_empty_polls=15):
+def _drain_backfill(consumer, producer, picker, targets, period_start, period_end, *,
+                    period_id=None, max_empty_polls=15):
     total_picks, empty_polls = 0, 0
     while targets:
         msg = consumer.poll(1.0)
@@ -171,11 +175,14 @@ def _drain_backfill(consumer, producer, picker, targets, period_start, period_en
         if msg.error():
             raise RuntimeError(f"Kafka backfill consumer error: {msg.error()}")
         window = json.loads(msg.value())
-        if window_overlaps_period(window, period_start, period_end):
+        # Controller periods follow the replay clock. Waveforms and picks keep their recorded time.
+        offset = float(window.get("replay_offset_s", 0)) if period_id is not None else 0
+        start, end = period_start - offset, period_end - offset
+        if window_overlaps_period(window, start, end):
             total_picks += len(
                 process_window_message(
                     window, picker, producer, source="backfill",
-                    period_start=period_start, period_end=period_end,
+                    period_start=start, period_end=end, backfill_period_id=period_id,
                 )
             )
         consumer.commit(message=msg, asynchronous=False)
@@ -185,7 +192,7 @@ def _drain_backfill(consumer, producer, picker, targets, period_start, period_en
     return total_picks
 
 
-def run_backfill(bootstrap, start_iso, end_iso, *, ready_event, max_empty_polls=15):
+def run_backfill(bootstrap, start_iso, end_iso, *, ready_event, period_id=None, max_empty_polls=15):
     from confluent_kafka import TopicPartition
 
     period_start, period_end = UTCDateTime(start_iso), UTCDateTime(end_iso)
@@ -217,7 +224,8 @@ def run_backfill(bootstrap, start_iso, end_iso, *, ready_event, max_empty_polls=
     consumer.assign(assignments)
     try:
         return _drain_backfill(
-            consumer, producer, picker, targets, period_start, period_end, max_empty_polls=max_empty_polls,
+            consumer, producer, picker, targets, period_start, period_end,
+            period_id=period_id, max_empty_polls=max_empty_polls,
         )
     finally:
         ready_event.clear()
@@ -231,6 +239,7 @@ def main():
     parser.add_argument("--profile", default=os.environ.get("PICKER_PROFILE", "balanced"))
     parser.add_argument("--start", default=os.environ.get("BACKFILL_START"))
     parser.add_argument("--end", default=os.environ.get("BACKFILL_END"))
+    parser.add_argument("--period-id", type=int, default=os.environ.get("BACKFILL_PERIOD_ID"))
     args = parser.parse_args()
 
     bootstrap = os.environ.get("KAFKA_BOOTSTRAP", "localhost:19092")
@@ -244,7 +253,7 @@ def main():
         if args.mode == "backfill":
             if not args.start or not args.end:
                 raise SystemExit("Backfill mode requires BACKFILL_START and BACKFILL_END (or --start/--end).")
-            total = run_backfill(bootstrap, args.start, args.end, ready_event=ready_event)
+            total = run_backfill(bootstrap, args.start, args.end, ready_event=ready_event, period_id=args.period_id)
             log_json("backfill-job", "performance", event="done", total_picks=total)
         else:
             run_live(bootstrap, args.profile, ready_event=ready_event, stop_event=stop_event)

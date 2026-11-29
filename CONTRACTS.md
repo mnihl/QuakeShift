@@ -165,6 +165,7 @@ All Python services read configuration exclusively from environment variables so
 | `POSTGRES_DSN` | `postgresql://quakeshift:quakeshift@localhost:5432/quakeshift` | `postgresql://...@postgres.quakeshift.svc:5432/quakeshift` | associator, results-api, carbon-controller |
 | `PICKER_PROFILE` | `balanced` | `eco` / `balanced` / `performance` | pickers |
 | `BACKFILL_START` / `BACKFILL_END` | `2024-05-01T10:00:00Z` | Job env (set by controller) | backfill-job |
+| `BACKFILL_PERIOD_ID` | Omit for manual jobs using recorded time | Controller jobs use replay wall time and tag picks with the period ID | backfill-job |
 | `CORE_STATIONS` | `IV.ATVO,IV.ATMI,IV.ATFO` | ConfigMap for the selected replay | pickers (`eco`) |
 | `CARBON_SIGNAL_URL` | `http://localhost:8001` | `http://carbon-signal.quakeshift.svc:8001` | carbon-controller |
 | `CONTROLLER_URL` | `http://localhost:8002` | `http://carbon-controller.quakeshift.svc:8002` | results-api |

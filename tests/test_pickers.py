@@ -162,6 +162,13 @@ def test_drain_backfill_retries_empty_polls_and_fails_if_unfinished():
     total = _drain_backfill(consumer, FakeProducer(), picker, {0: 1}, start, end, max_empty_polls=3)
     assert total == 1 and consumer.committed == [(0, 0)]
 
+    controller = FakeConsumer([FakeMsg(_window(), 0, 0)])
+    producer = FakeProducer()
+    total = _drain_backfill(controller, producer, picker, {0: 1}, start + 500, end + 500, period_id=7)
+    assert total == 1 and controller.committed == [(0, 0)]
+    pick = producer.sent[0]["value"]
+    assert (pick["pick_time"], pick["backfill_period_id"]) == ("2023-03-09T19:08:08.700Z", 7)
+
     # Exceeding max_empty_polls while partitions remain unfinished must fail instead of returning success.
     stalled = FakeConsumer([None, None, None])
     with pytest.raises(RuntimeError, match="unfinished partitions"):

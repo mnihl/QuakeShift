@@ -76,6 +76,7 @@ class K8sClient:
                             "env": [
                                 {"name": "KAFKA_BOOTSTRAP", "value": os.environ.get("KAFKA_BOOTSTRAP", "kafka.quakeshift.svc:9092")},
                                 {"name": "PICKER_MODE", "value": "backfill"},
+                                {"name": "BACKFILL_PERIOD_ID", "value": str(period_id)},
                                 {"name": "BACKFILL_START", "value": start_iso},
                                 {"name": "BACKFILL_END", "value": end_iso},
                                 {"name": "OMP_NUM_THREADS", "value": "2"},

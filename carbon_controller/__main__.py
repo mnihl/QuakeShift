@@ -163,8 +163,8 @@ class Controller:
                 counts = conn.execute(
                     "SELECT COUNT(*) FILTER (WHERE source = 'backfill') AS added, "
                     "COUNT(*) FILTER (WHERE source = 'live' AND updated_by = 'backfill') AS updated "
-                    "FROM events WHERE first_pick_time >= %s AND first_pick_time < %s",
-                    (running["period_start"], running["period_end"]),
+                    "FROM events WHERE picks @> %s::jsonb",
+                    (json.dumps([{"backfill_period_id": running["id"]}]),),
                 ).fetchone()
                 conn.execute(
                     "UPDATE backfill_periods SET status = 'done', events_added = %s, events_updated = %s, updated_at = NOW() WHERE id = %s",
