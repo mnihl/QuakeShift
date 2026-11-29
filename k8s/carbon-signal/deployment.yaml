@@ -28,10 +28,6 @@ spec:
           env:
             - name: CARBON_SOURCE
               value: scenario
-            - name: CARBON_ZONE
-              value: AT
-            - name: SCENARIO_STEP_SECONDS
-              value: "60"
           ports:
             - name: http
               containerPort: 8001

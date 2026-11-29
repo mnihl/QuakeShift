@@ -55,7 +55,7 @@ def fetch_host_energy_kwh() -> float | None:
 def proxy_controller(method: str, path: str, body: bytes | None = None) -> dict:
     base = os.environ.get("CONTROLLER_URL", "http://carbon-controller.quakeshift.svc:8002").rstrip("/")
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
-    req = Request(f"{base}{path}", data=body if body else None, headers=headers, method=method)
+    req = Request(f"{base}{path}", data=body or None, headers=headers, method=method)
     try:
         with urlopen(req, timeout=5.0) as resp:
             return json.loads(resp.read().decode("utf-8"))
@@ -155,7 +155,7 @@ def profile_history():
 @app.get("/report/carbon")
 def carbon_report():
     changes = fetch_rows(
-        "SELECT changed_at, from_profile, to_profile, carbon_intensity, replicas FROM profile_changes ORDER BY changed_at ASC, id ASC"
+        "SELECT changed_at, to_profile, carbon_intensity, replicas FROM profile_changes ORDER BY changed_at ASC, id ASC"
     )
     events = fetch_rows("SELECT detected_by_profile, source, updated_by FROM events")
     backfills = fetch_rows("SELECT period_start, period_end, status FROM backfill_periods")

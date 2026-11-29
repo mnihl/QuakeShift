@@ -3,6 +3,7 @@
 import json
 import os
 import threading
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 from urllib.parse import urlencode
@@ -31,19 +32,11 @@ app = FastAPI(title="QuakeShift Carbon Controller")
 
 
 def _iso_utc(dt: datetime | None) -> str | None:
-    if dt is None:
-        return None
-    return dt.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    return None if dt is None else dt.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 def _log(profile: str, reason: str, **fields) -> None:
-    record = {
-        "timestamp": _iso_utc(datetime.now(timezone.utc)),
-        "service": "carbon-controller",
-        "profile": profile,
-        "reason": reason,
-        **fields,
-    }
+    record = {"timestamp": _iso_utc(datetime.now(timezone.utc)), "service": "carbon-controller", "profile": profile, "reason": reason, **fields}
     print(json.dumps(record, separators=(",", ":")), flush=True)
 
 
@@ -103,10 +96,11 @@ class Controller:
             try:
                 desired, ready = self.k8s.get_deployment_status(f"picker-{profile}")
                 if desired > 0 or ready > 0:
-                    self.current_profile = profile
-                    self.current_replicas = max(1, desired)
-                    if profile == "eco" and self.eco_started_at is None:
-                        self.eco_started_at = datetime.now(timezone.utc)
+                    with self.lock:
+                        self.current_profile = profile
+                        self.current_replicas = max(1, desired)
+                        if profile == "eco" and self.eco_started_at is None:
+                            self.eco_started_at = datetime.now(timezone.utc)
                     self._set_profile_gauge(profile)
                     return
             except Exception:
@@ -115,38 +109,18 @@ class Controller:
     def query_kafka_lag(self) -> int:
         query = urlencode({"query": 'sum(kafka_consumergroup_lag{consumergroup="live-pickers",topic="waveforms"})'})
         try:
-            payload = _fetch_json(f"{self.prom_url}/api/v1/query?{query}", timeout=3.0)
-            results = payload.get("data", {}).get("result", [])
+            results = _fetch_json(f"{self.prom_url}/api/v1/query?{query}", timeout=3.0).get("data", {}).get("result", [])
             if results:
                 return max(0, int(float(results[0]["value"][1])))
         except Exception:
             pass
         return 0
 
-    def has_recent_live_event(self, conn) -> bool:
-        row = conn.execute(
-            "SELECT 1 FROM events WHERE created_at >= NOW() - INTERVAL '10 minutes' AND source = 'live' LIMIT 1"
-        ).fetchone()
-        return row is not None
-
-    def record_profile_change(self, conn, from_profile: str | None, to_profile: str, intensity: float, lag: int, replicas: int, reason: str) -> None:
+    def _record_profile_change(self, conn, from_p: str | None, to_p: str, intensity: float, lag: int, replicas: int, reason: str) -> None:
         conn.execute(
-            """
-            INSERT INTO profile_changes (from_profile, to_profile, carbon_intensity, kafka_lag, replicas, reason)
-            VALUES (%s, %s, %s, %s, %s, %s)
-            """,
-            (from_profile, to_profile, intensity, lag, replicas, reason),
-        )
-
-    def record_eco_period(self, conn, start: datetime, end: datetime) -> None:
-        if end <= start:
-            return
-        conn.execute(
-            """
-            INSERT INTO backfill_periods (period_start, period_end, retention_deadline, status)
-            VALUES (%s, %s, %s, 'pending')
-            """,
-            (start, end, start + timedelta(days=RETENTION_DAYS)),
+            "INSERT INTO profile_changes (from_profile, to_profile, carbon_intensity, kafka_lag, replicas, reason) "
+            "VALUES (%s, %s, %s, %s, %s, %s)",
+            (from_p, to_p, intensity, lag, replicas, reason),
         )
 
     def switch_profile(self, to_profile: str, replicas: int, intensity: float, lag: int, reason: str, now: datetime, conn) -> bool:
@@ -154,49 +128,42 @@ class Controller:
         target_dep, old_dep = f"picker-{to_profile}", f"picker-{from_profile}"
         self.k8s.scale_deployment(target_dep, replicas)
         if not self.k8s.wait_deployment_ready(target_dep, replicas, timeout_s=self.switch_timeout_s):
-            # Roll back failed switch and keep the old picker running.
             self.k8s.scale_deployment(target_dep, 0)
             _log(from_profile, "switch_rollback", target=to_profile, replicas=replicas)
             return False
 
         self.k8s.scale_deployment(old_dep, 0)
-        if from_profile == "eco" and self.eco_started_at is not None:
-            self.record_eco_period(conn, self.eco_started_at, now)
+        if from_profile == "eco" and self.eco_started_at is not None and now > self.eco_started_at:
+            conn.execute(
+                "INSERT INTO backfill_periods (period_start, period_end, retention_deadline, status) VALUES (%s, %s, %s, 'pending')",
+                (self.eco_started_at, now, self.eco_started_at + timedelta(days=RETENTION_DAYS)),
+            )
             self.eco_started_at = None
         if to_profile == "eco":
             self.eco_started_at = now
 
         with self.lock:
-            self.current_profile = to_profile
-            self.current_replicas = replicas
-            self.last_switch_at = now
+            self.current_profile, self.current_replicas, self.last_switch_at = to_profile, replicas, now
         self._set_profile_gauge(to_profile)
-        self.record_profile_change(conn, from_profile, to_profile, intensity, lag, replicas, reason)
+        self._record_profile_change(conn, from_profile, to_profile, intensity, lag, replicas, reason)
         _log(to_profile, reason, from_profile=from_profile, replicas=replicas, intensity=intensity, lag=lag)
         return True
 
     def reconcile_backfill(self, conn, forecast_points: list[dict], intensity: float, lag: int, now: datetime) -> None:
-        # Expire overdue periods before scheduling or launching new Jobs.
         conn.execute(
             "UPDATE backfill_periods SET status = 'expired', updated_at = NOW() "
             "WHERE status IN ('pending', 'scheduled') AND retention_deadline <= %s",
             (now,),
         )
 
-        running = conn.execute(
-            "SELECT * FROM backfill_periods WHERE status = 'running' ORDER BY id LIMIT 1"
-        ).fetchone()
+        running = conn.execute("SELECT * FROM backfill_periods WHERE status = 'running' ORDER BY id LIMIT 1").fetchone()
         if running:
             job_state = self.k8s.get_job_status(running["job_name"])
             if job_state == "succeeded":
                 counts = conn.execute(
-                    """
-                    SELECT
-                        COUNT(*) FILTER (WHERE source = 'backfill') AS added,
-                        COUNT(*) FILTER (WHERE source = 'live' AND updated_by = 'backfill') AS updated
-                    FROM events
-                    WHERE first_pick_time >= %s AND first_pick_time < %s
-                    """,
+                    "SELECT COUNT(*) FILTER (WHERE source = 'backfill') AS added, "
+                    "COUNT(*) FILTER (WHERE source = 'live' AND updated_by = 'backfill') AS updated "
+                    "FROM events WHERE first_pick_time >= %s AND first_pick_time < %s",
                     (running["period_start"], running["period_end"]),
                 ).fetchone()
                 conn.execute(
@@ -206,23 +173,16 @@ class Controller:
                 _log("performance", "backfill_done", job=running["job_name"], period_id=running["id"])
             elif job_state in ("failed", "missing"):
                 next_status = "expired" if running["retention_deadline"] <= now else "pending"
-                conn.execute(
-                    "UPDATE backfill_periods SET status = %s, updated_at = NOW() WHERE id = %s",
-                    (next_status, running["id"]),
-                )
+                conn.execute("UPDATE backfill_periods SET status = %s, updated_at = NOW() WHERE id = %s", (next_status, running["id"]))
                 _log("performance", f"backfill_{job_state}", job=running["job_name"], period_id=running["id"])
             return
 
-        # Schedule the oldest pending period using the forecast.
         pending = conn.execute(
             "SELECT * FROM backfill_periods WHERE status = 'pending' ORDER BY retention_deadline ASC, id ASC LIMIT 1"
         ).fetchone()
         if pending:
             slot = choose_backfill_schedule(
-                forecast_points,
-                pending["retention_deadline"],
-                low_max_gco2_kwh=self.thresholds.low_max_gco2_kwh,
-                now=now,
+                forecast_points, pending["retention_deadline"], low_max_gco2_kwh=self.thresholds.low_max_gco2_kwh, now=now,
             )
             if slot is not None:
                 conn.execute(
@@ -231,21 +191,15 @@ class Controller:
                 )
                 _log("performance", "backfill_scheduled", period_id=pending["id"], scheduled_for=_iso_utc(slot))
 
-        # Launch the next due backfill Job when lag is healthy.
         if lag >= self.thresholds.lag_scale_up:
             return
         due = conn.execute(
-            "SELECT * FROM backfill_periods WHERE status = 'scheduled' AND scheduled_for <= %s ORDER BY retention_deadline ASC, id ASC LIMIT 1",
-            (now,),
+            "SELECT * FROM backfill_periods WHERE (status = 'scheduled' AND scheduled_for <= %s) "
+            "OR (%s AND status IN ('pending', 'scheduled')) ORDER BY retention_deadline ASC, id ASC LIMIT 1",
+            (now, intensity < self.thresholds.low_max_gco2_kwh),
         ).fetchone()
-        if due is None and intensity < self.thresholds.low_max_gco2_kwh:
-            due = conn.execute(
-                "SELECT * FROM backfill_periods WHERE status IN ('pending', 'scheduled') ORDER BY retention_deadline ASC, id ASC LIMIT 1"
-            ).fetchone()
         if due:
-            job_name = self.k8s.create_backfill_job(
-                due["id"], _iso_utc(due["period_start"]), _iso_utc(due["period_end"]),
-            )
+            job_name = self.k8s.create_backfill_job(due["id"], _iso_utc(due["period_start"]), _iso_utc(due["period_end"]))
             conn.execute(
                 "UPDATE backfill_periods SET status = 'running', job_name = %s, updated_at = NOW() WHERE id = %s",
                 (job_name, due["id"]),
@@ -259,23 +213,20 @@ class Controller:
                 _log(self.current_profile, "override_expired", previous=self.override.profile)
                 self.override = None
             override = self.override
-            thresholds = Thresholds(**self.thresholds.__dict__)
-            current_profile = self.current_profile
-            current_replicas = self.current_replicas
-            last_switch_at = self.last_switch_at
+            thresholds = replace(self.thresholds)
+            current_profile, current_replicas, last_switch_at = self.current_profile, self.current_replicas, self.last_switch_at
 
-        intensity_doc = _fetch_json(f"{self.carbon_url}/intensity")
-        forecast_doc = _fetch_json(f"{self.carbon_url}/forecast?hours=24")
-        intensity = float(intensity_doc["intensity_gco2_kwh"])
+        intensity = float(_fetch_json(f"{self.carbon_url}/intensity")["intensity_gco2_kwh"])
+        forecast_points = _fetch_json(f"{self.carbon_url}/forecast?hours=24").get("points", [])
         lag = self.query_kafka_lag()
         high_lag_ticks = self.high_lag_ticks + 1 if lag >= thresholds.lag_scale_up else 0
         with self.lock:
-            self.latest_intensity = intensity
-            self.latest_lag = lag
-            self.high_lag_ticks = high_lag_ticks
+            self.latest_intensity, self.latest_lag, self.high_lag_ticks = intensity, lag, high_lag_ticks
 
         with self._connect() as conn:
-            aftershock_active = self.has_recent_live_event(conn)
+            aftershock_active = conn.execute(
+                "SELECT 1 FROM events WHERE created_at >= NOW() - INTERVAL '10 minutes' AND source = 'live' LIMIT 1"
+            ).fetchone() is not None
             with self.lock:
                 self.aftershock_active = aftershock_active
             decision = choose_profile_and_replicas(
@@ -297,12 +248,10 @@ class Controller:
                 self.k8s.scale_deployment(f"picker-{current_profile}", decision.replicas)
                 with self.lock:
                     self.current_replicas = decision.replicas
-                self.record_profile_change(
-                    conn, current_profile, current_profile, intensity, lag, decision.replicas, decision.reason,
-                )
+                self._record_profile_change(conn, current_profile, current_profile, intensity, lag, decision.replicas, decision.reason)
                 _log(current_profile, decision.reason, replicas=decision.replicas, intensity=intensity, lag=lag)
 
-            self.reconcile_backfill(conn, forecast_doc.get("points", []), intensity, lag, now)
+            self.reconcile_backfill(conn, forecast_points, intensity, lag, now)
 
         with self.lock:
             return {"profile": self.current_profile, "replicas": self.current_replicas, "reason": decision.reason}
@@ -319,19 +268,11 @@ class Controller:
             pass
         with self.lock:
             now = datetime.now(timezone.utc)
-            override_doc = (
-                {
-                    "profile": self.override.profile,
-                    "expires_at": _iso_utc(self.override.expires_at),
-                    "reason": self.override.reason,
-                }
-                if self.override and now < self.override.expires_at
-                else None
-            )
+            ov = self.override if (self.override and now < self.override.expires_at) else None
             return {
                 "profile": self.current_profile,
                 "replicas": self.current_replicas,
-                "override": override_doc,
+                "override": {"profile": ov.profile, "expires_at": _iso_utc(ov.expires_at), "reason": ov.reason} if ov else None,
                 "aftershock_boost": self.aftershock_active,
                 "latest_intensity_gco2_kwh": self.latest_intensity,
                 "kafka_lag": self.latest_lag,
@@ -375,13 +316,9 @@ def get_status():
 
 @app.post("/override")
 def set_override(body: OverrideRequest):
-    now = datetime.now(timezone.utc)
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=body.duration_minutes)
     with controller.lock:
-        controller.override = OverrideState(
-            profile=body.profile,
-            expires_at=now + timedelta(minutes=body.duration_minutes),
-            reason=body.reason,
-        )
+        controller.override = OverrideState(profile=body.profile, expires_at=expires_at, reason=body.reason)
     wake_event.set()
     _log(body.profile, "override_set", duration_minutes=body.duration_minutes, detail=body.reason)
     return controller.status_snapshot()
@@ -405,13 +342,7 @@ def update_thresholds(body: ThresholdsRequest):
         controller.thresholds.high_min_gco2_kwh = body.high_min_gco2_kwh
         controller.thresholds.cooldown_seconds = body.cooldown_seconds
     wake_event.set()
-    _log(
-        controller.current_profile,
-        "thresholds_updated",
-        low_max=body.low_max_gco2_kwh,
-        high_min=body.high_min_gco2_kwh,
-        cooldown_seconds=body.cooldown_seconds,
-    )
+    _log(controller.current_profile, "thresholds_updated", low_max=body.low_max_gco2_kwh, high_min=body.high_min_gco2_kwh, cooldown_seconds=body.cooldown_seconds)
     return controller.status_snapshot()
 
 

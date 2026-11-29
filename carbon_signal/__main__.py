@@ -17,11 +17,7 @@ ENERGY_CHARTS_URL = "https://api.energy-charts.info/signal?country={country}"
 FOSSIL_RESIDUAL_GCO2_KWH = 450.0  # European non-renewable mix estimate: (100 - ren_share_%) * 4.5
 
 app = FastAPI(title="QuakeShift Carbon Signal")
-CARBON_INTENSITY = Gauge(
-    "quakeshift_carbon_intensity_gco2_kwh",
-    "Current electricity grid carbon intensity in gCO2e/kWh.",
-    ("source",),
-)
+CARBON_INTENSITY = Gauge("quakeshift_carbon_intensity_gco2_kwh", "Grid carbon intensity in gCO2e/kWh.", ("source",))
 
 _START_MONO = time.monotonic()
 _FEED_CACHE: dict[str, tuple[float, list[tuple[int, float]]]] = {}
@@ -32,22 +28,12 @@ def _iso_utc(dt: datetime) -> str:
 
 
 def _log(reason: str, **fields) -> None:
-    record = {
-        "timestamp": _iso_utc(datetime.now(timezone.utc)),
-        "service": "carbon-signal",
-        "profile": "none",
-        "reason": reason,
-        **fields,
-    }
+    record = {"timestamp": _iso_utc(datetime.now(timezone.utc)), "service": "carbon-signal", "profile": "none", "reason": reason, **fields}
     print(json.dumps(record, separators=(",", ":")), flush=True)
 
 
 def classify_band(intensity: float, low_max: float = 150.0, high_min: float = 300.0) -> str:
-    if intensity < low_max:
-        return "low"
-    if intensity >= high_min:
-        return "high"
-    return "medium"
+    return "low" if intensity < low_max else ("high" if intensity >= high_min else "medium")
 
 
 def load_scenario(path: str | Path | None = None) -> dict:
@@ -58,41 +44,38 @@ def load_scenario(path: str | Path | None = None) -> dict:
     return data
 
 
-def scenario_reading(scenario: dict, now: datetime | None = None, elapsed_s: float | None = None) -> dict:
+def _scenario_cursor(scenario: dict, now: datetime | None, elapsed_s: float | None) -> tuple[datetime, float, int, str]:
     now = now or datetime.now(timezone.utc)
     step_s = float(os.environ.get("SCENARIO_STEP_SECONDS") or scenario.get("step_seconds", 60))
     elapsed = (time.monotonic() - _START_MONO) if elapsed_s is None else elapsed_s
+    zone = (os.environ.get("CARBON_ZONE") or scenario.get("zone", "AT")).strip().upper()
+    return now, step_s, int(max(0.0, elapsed) // step_s), zone
+
+
+def scenario_reading(scenario: dict, now: datetime | None = None, elapsed_s: float | None = None) -> dict:
+    now, _, base_idx, zone = _scenario_cursor(scenario, now, elapsed_s)
     points = scenario["points"]
-    idx = int(max(0.0, elapsed) // step_s) % len(points)
-    current = round(float(points[idx]["intensity_gco2_kwh"]), 1)
-    zone = os.environ.get("CARBON_ZONE") or scenario.get("zone", "AT")
-    return {
-        "timestamp": _iso_utc(now),
-        "intensity_gco2_kwh": current,
-        "band": classify_band(current),
-        "source": "scenario",
-        "zone": zone,
-    }
+    current = round(float(points[base_idx % len(points)]["intensity_gco2_kwh"]), 1)
+    return {"timestamp": _iso_utc(now), "intensity_gco2_kwh": current, "band": classify_band(current), "source": "scenario", "zone": zone}
 
 
 def scenario_forecast(scenario: dict, hours: int, now: datetime | None = None, elapsed_s: float | None = None) -> dict:
-    now = now or datetime.now(timezone.utc)
-    step_s = float(os.environ.get("SCENARIO_STEP_SECONDS") or scenario.get("step_seconds", 60))
-    elapsed = (time.monotonic() - _START_MONO) if elapsed_s is None else elapsed_s
+    now, step_s, base_idx, zone = _scenario_cursor(scenario, now, elapsed_s)
     points = scenario["points"]
-    base_idx = int(max(0.0, elapsed) // step_s)
     horizon_s = hours * 3600
     n_steps = min(48, max(len(points), int(horizon_s // step_s)))
-    zone = os.environ.get("CARBON_ZONE") or scenario.get("zone", "AT")
-    forecast_points = [
-        {
-            "timestamp": _iso_utc(now + timedelta(seconds=step_s * offset)),
-            "intensity_gco2_kwh": round(float(points[(base_idx + offset) % len(points)]["intensity_gco2_kwh"]), 1),
-        }
-        for offset in range(1, n_steps + 1)
-        if step_s * offset <= horizon_s
-    ]
-    return {"source": "scenario", "zone": zone, "points": forecast_points}
+    return {
+        "source": "scenario",
+        "zone": zone,
+        "points": [
+            {
+                "timestamp": _iso_utc(now + timedelta(seconds=step_s * offset)),
+                "intensity_gco2_kwh": round(float(points[(base_idx + offset) % len(points)]["intensity_gco2_kwh"]), 1),
+            }
+            for offset in range(1, n_steps + 1)
+            if step_s * offset <= horizon_s
+        ],
+    }
 
 
 def fetch_energy_charts(zone: str, *, ttl_s: float = 900.0) -> list[tuple[int, float]]:
@@ -101,8 +84,7 @@ def fetch_energy_charts(zone: str, *, ttl_s: float = 900.0) -> list[tuple[int, f
     cached = _FEED_CACHE.get(country)
     if cached and (time.monotonic() - cached[0]) < ttl_s:
         return cached[1]
-    url = ENERGY_CHARTS_URL.format(country=country)
-    with urlopen(url, timeout=8) as resp:
+    with urlopen(ENERGY_CHARTS_URL.format(country=country), timeout=8) as resp:
         payload = json.loads(resp.read().decode("utf-8"))
     pairs = [
         (int(ts), round(max(0.0, (100.0 - float(share)) * (FOSSIL_RESIDUAL_GCO2_KWH / 100.0)), 1))
@@ -115,12 +97,14 @@ def fetch_energy_charts(zone: str, *, ttl_s: float = 900.0) -> list[tuple[int, f
     return pairs
 
 
-def _active_source() -> str:
-    return os.environ.get("CARBON_SOURCE", "scenario").strip().lower()
-
-
-def _active_zone(scenario: dict) -> str:
-    return (os.environ.get("CARBON_ZONE") or scenario.get("zone", "AT")).strip().upper()
+def _try_energy_charts(zone: str, fallback_reason: str) -> list[tuple[int, float]] | None:
+    if os.environ.get("CARBON_SOURCE", "scenario").strip().lower() != "energy-charts":
+        return None
+    try:
+        return fetch_energy_charts(zone)
+    except (URLError, TimeoutError, ValueError, OSError) as error:
+        _log(fallback_reason, zone=zone, error=str(error))
+        return None
 
 
 @app.get("/health")
@@ -145,61 +129,44 @@ def metrics():
 @app.get("/intensity")
 def get_intensity():
     scenario = load_scenario()
-    source = _active_source()
-    zone = _active_zone(scenario)
-    now = datetime.now(timezone.utc)
+    now, _, _, zone = _scenario_cursor(scenario, None, None)
+    pairs = _try_energy_charts(zone, "energy_charts_fallback")
+    if pairs:
+        now_ts = int(now.timestamp())
+        ts, value = next((p for p in reversed(pairs) if p[0] <= now_ts), pairs[0])
+        result = {
+            "timestamp": _iso_utc(datetime.fromtimestamp(ts, tz=timezone.utc)),
+            "intensity_gco2_kwh": value,
+            "band": classify_band(value),
+            "source": "energy-charts",
+            "zone": zone,
+        }
+    else:
+        result = scenario_reading(scenario, now=now)
 
-    if source == "energy-charts":
-        try:
-            pairs = fetch_energy_charts(zone)
-            now_ts = int(now.timestamp())
-            past = [p for p in pairs if p[0] <= now_ts]
-            ts, value = past[-1] if past else pairs[0]
-            result = {
-                "timestamp": _iso_utc(datetime.fromtimestamp(ts, tz=timezone.utc)),
-                "intensity_gco2_kwh": value,
-                "band": classify_band(value),
-                "source": "energy-charts",
-                "zone": zone,
-            }
-            CARBON_INTENSITY.labels("energy-charts").set(value)
-            _log("intensity_served", source="energy-charts", zone=zone, band=result["band"], intensity_gco2_kwh=value)
-            return result
-        except (URLError, TimeoutError, ValueError, OSError) as error:
-            _log("energy_charts_fallback", zone=zone, error=str(error))
-
-    result = scenario_reading(scenario, now=now)
-    CARBON_INTENSITY.labels("scenario").set(result["intensity_gco2_kwh"])
-    _log("intensity_served", source="scenario", zone=result["zone"], band=result["band"], intensity_gco2_kwh=result["intensity_gco2_kwh"])
+    CARBON_INTENSITY.labels(result["source"]).set(result["intensity_gco2_kwh"])
+    _log("intensity_served", source=result["source"], zone=result["zone"], band=result["band"], intensity_gco2_kwh=result["intensity_gco2_kwh"])
     return result
 
 
 @app.get("/forecast")
 def get_forecast(hours: int = Query(default=24, ge=1, le=168)):
     scenario = load_scenario()
-    source = _active_source()
-    zone = _active_zone(scenario)
-    now = datetime.now(timezone.utc)
-
-    if source == "energy-charts":
-        try:
-            pairs = fetch_energy_charts(zone)
-            now_ts = int(now.timestamp())
-            end_ts = now_ts + hours * 3600
-            # Sample hourly (every 4th 15-min point) to keep forecast payloads compact.
-            future = [p for p in pairs if now_ts < p[0] <= end_ts][::4]
-            if future:
-                return {
-                    "source": "energy-charts",
-                    "zone": zone,
-                    "points": [
-                        {"timestamp": _iso_utc(datetime.fromtimestamp(ts, tz=timezone.utc)), "intensity_gco2_kwh": val}
-                        for ts, val in future
-                    ],
-                }
-        except (URLError, TimeoutError, ValueError, OSError) as error:
-            _log("energy_charts_forecast_fallback", zone=zone, error=str(error))
-
+    now, _, _, zone = _scenario_cursor(scenario, None, None)
+    pairs = _try_energy_charts(zone, "energy_charts_forecast_fallback")
+    if pairs:
+        now_ts, end_ts = int(now.timestamp()), int(now.timestamp()) + hours * 3600
+        # Sample hourly (every 4th 15-min point) to keep forecast payloads compact.
+        future = [p for p in pairs if now_ts < p[0] <= end_ts][::4]
+        if future:
+            return {
+                "source": "energy-charts",
+                "zone": zone,
+                "points": [
+                    {"timestamp": _iso_utc(datetime.fromtimestamp(ts, tz=timezone.utc)), "intensity_gco2_kwh": val}
+                    for ts, val in future
+                ],
+            }
     return scenario_forecast(scenario, hours=hours, now=now)
 
 

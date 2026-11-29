@@ -40,8 +40,6 @@ spec:
               value: http://prometheus.quakeshift.svc:9090
             - name: KAFKA_BOOTSTRAP
               value: kafka.quakeshift.svc:9092
-            - name: RECONCILE_INTERVAL_SECONDS
-              value: "30"
           ports:
             - name: http
               containerPort: 8002

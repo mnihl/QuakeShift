@@ -1,5 +1,7 @@
 """Tests for carbon-controller policy rules, safe switch/rollback, backfill lifecycle, API, and RBAC."""
 
+import threading
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import Mock
@@ -151,7 +153,7 @@ def test_reconcile_backfill_schedules_launches_and_completes_job():
 
     # Tick 1: pending period gets scheduled in clean slot and launched immediately when grid is low.
     conn1 = Mock()
-    conn1.execute.return_value.fetchone.side_effect = [None, period, None, period]
+    conn1.execute.return_value.fetchone.side_effect = [None, period, period]
     forecast = [{"timestamp": (NOW + timedelta(hours=1)).isoformat(), "intensity_gco2_kwh": 90.0}]
     c.reconcile_backfill(conn1, forecast, intensity=100.0, lag=0, now=NOW)
     fake_k8s.create_backfill_job.assert_called_once()
@@ -165,9 +167,6 @@ def test_reconcile_backfill_schedules_launches_and_completes_job():
 
 
 def test_override_does_not_block_during_slow_profile_switch(monkeypatch):
-    import threading
-    import time
-
     entered, release = threading.Event(), threading.Event()
     fake_k8s = Mock()
 
