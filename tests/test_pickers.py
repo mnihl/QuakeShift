@@ -2,6 +2,7 @@
 
 import json
 import threading
+from csv import DictReader
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.error import HTTPError
@@ -15,6 +16,7 @@ from ingestor.replay import replay_windows
 from pickers.profiles import EcoPicker, MODELS, SeisBenchPicker, build_stream, create_picker, format_utc_ms
 from pickers.worker import _drain_backfill, process_window_message, start_probe_server, window_overlaps_period
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
 REQUIRED_PICK_KEYS = {
     "pick_id", "window_id", "station", "phase", "pick_time",
     "probability", "profile", "model_version", "source", "ingested_at", "picked_at",
@@ -187,16 +189,23 @@ def test_picker_probe_server():
 
 
 @pytest.mark.skipif(
-    not (Path(__file__).resolve().parents[1] / "data/raw/umbertide_20230309.mseed").exists(),
+    not (REPO_ROOT / "data/raw/umbertide_20230309.mseed").exists(),
     reason="Run python scripts/download_replay.py first",
 )
 @pytest.mark.parametrize("profile", ["eco", "balanced", "performance"])
 def test_all_profiles_trigger_associator_on_umbertide(profile):
+    with (REPO_ROOT / "data/replay/emsc_reference.csv").open(encoding="utf-8", newline="") as file:
+        event = next(row for row in DictReader(file) if row["event_id"] == "20230309_0000266")
+    origin = UTCDateTime(event["origin_time_utc"])
+
     picker = create_picker(profile, core_stations="IV.ATVO,IV.ATMI,IV.ATFO")
     all_picks = [p for w in replay_windows("umbertide") for p in picker.pick_window(w)]
     assert all(set(p) == REQUIRED_PICK_KEYS for p in all_picks)
 
-    unique = merge_picks(all_picks)
-    best = max((event_picks(unique, p) for p in unique if p["phase"] == "P"), key=len, default=[])
-    p_stations = {p["station"] for p in best if p["phase"] == "P"}
-    assert {"IV.ATVO", "IV.ATMI", "IV.ATFO"}.issubset(p_stations)
+    nearby = merge_picks([
+        pick for pick in all_picks
+        if pick["phase"] == "P" and 0 <= UTCDateTime(pick["pick_time"]) - origin <= 10
+    ])
+    best = max((event_picks(nearby, pick) for pick in nearby), key=len, default=[])
+    missing = {"IV.ATVO", "IV.ATMI", "IV.ATFO"} - {pick["station"] for pick in best}
+    assert not missing, f"{profile} missed P picks near the catalogue time at {sorted(missing)}"

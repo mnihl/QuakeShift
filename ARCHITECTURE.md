@@ -103,8 +103,8 @@ Targets are a first draft; we check them on replayed data.
 
 ### CI/CD and monitoring
 
-- **Every pull request (GitHub-hosted runner):** lint and unit tests, then a short replay test on a kind cluster created inside the job, then build the images.
-- **Merge to `main`:** push images to GitHub Container Registry. A **self-hosted runner** on the machine that runs our cluster applies the Kubernetes manifests and runs a smoke test. Only `main` can use this runner.
+- **Pull requests and `main`:** GitHub Actions runs lint and tests, including the Umbertide picker tests.
+- **On `main`:** build the images, deploy them to a temporary kind cluster, and replay Umbertide with a picker restart. Publish the tested images to GitHub Container Registry with the commit hash.
 - **Monitoring:** Prometheus scrapes latency, Kafka lag, active profile, CPU, memory, energy and evaluation scores. Grafana alerts when the lag keeps growing or a station stops sending data.
 
 ### Carbon metrics
@@ -125,7 +125,7 @@ Each decision is a short record with context, alternatives, consequences and sus
 | [ADR-006](docs/adr/006-green-backfill.md) | Green back-fill by re-reading Kafka |
 | [ADR-007](docs/adr/007-local-kubernetes-cpu.md) | Containers on local Kubernetes, CPU only |
 | [ADR-008](docs/adr/008-measurement-and-monitoring.md) | CodeCarbon with Prometheus and Grafana |
-| [ADR-009](docs/adr/009-ci-cd.md) | GitHub Actions with a self-hosted deploy runner |
+| [ADR-009](docs/adr/009-ci-cd.md) | GitHub Actions with a temporary kind cluster |
 | [ADR-010](docs/adr/010-latency-and-deduplication.md) | Live timing and duplicate handling |
 
 [How to edit the diagrams](docs/architecture/README.md) · [Local vs server deployment](DEPLOYMENT_COMPARISON.md) · [Project checklist](CHECKLIST.md)

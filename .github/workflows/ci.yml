@@ -1,0 +1,95 @@
+name: QuakeShift CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0+cpu
+          python -m pip install -r ingestor/requirements.txt -r pickers/requirements.txt \
+            -r associator/requirements.txt -r results_api/requirements.txt pytest==9.0.3 ruff==0.17.6
+      - name: Lint and test
+        run: |
+          ruff check --select E4,E7,E9,F .
+          python scripts/download_replay.py
+          python -m pytest -q
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      SERVICES: ingestor pickers associator results-api
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+      - name: Build images
+        run: |
+          docker build -f ingestor/Dockerfile -t quakeshift-ingestor:local .
+          docker build -t quakeshift-pickers:local pickers
+          docker build -t quakeshift-associator:local associator
+          docker build -t quakeshift-results-api:local results_api
+      - name: Install kind and kubectl
+        run: |
+          curl -fsSL --retry 3 https://kind.sigs.k8s.io/dl/v0.33.0/kind-linux-amd64 -o "$RUNNER_TEMP/kind"
+          curl -fsSL --retry 3 https://dl.k8s.io/release/v1.37.0/bin/linux/amd64/kubectl -o "$RUNNER_TEMP/kubectl"
+          chmod +x "$RUNNER_TEMP/kind" "$RUNNER_TEMP/kubectl"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Deploy to kind
+        run: |
+          kind create cluster --name quakeshift-ci --config kind-config.yaml --wait 120s
+          for service in $SERVICES; do
+            kind load docker-image "quakeshift-$service:local" --name quakeshift-ci
+          done
+          kubectl apply -f k8s/base/namespace.yaml -f k8s/kafka/
+          kubectl apply -k k8s/postgres
+          kubectl -n quakeshift wait --for=condition=complete job/kafka-topics --timeout=300s
+          kubectl -n quakeshift rollout status statefulset/postgres --timeout=120s
+          kubectl apply -f k8s/associator/ -f k8s/results-api/ \
+            -f k8s/pickers/configmap.yaml -f k8s/pickers/pickers.yaml
+          for deployment in associator results-api picker-balanced; do
+            kubectl -n quakeshift rollout status "deployment/$deployment" --timeout=180s
+          done
+      - name: Replay Umbertide and restart the picker
+        run: |
+          kubectl apply -f k8s/pickers/ingestor.yaml
+          kubectl -n quakeshift rollout status deployment/ingestor --timeout=120s
+          python scripts/check_replay.py
+      - name: Publish tested images
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for service in $SERVICES; do
+            image="ghcr.io/${GITHUB_REPOSITORY,,}-$service:$GITHUB_SHA"
+            docker tag "quakeshift-$service:local" "$image"
+            docker push "$image"
+          done
+      - name: Show cluster diagnostics
+        if: failure()
+        run: |
+          kubectl -n quakeshift get pods || true
+          for deployment in ingestor picker-balanced associator results-api; do
+            kubectl -n quakeshift logs "deployment/$deployment" --tail=30 || true
+          done

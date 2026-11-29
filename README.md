@@ -111,6 +111,10 @@ After rebuilding and loading the image, run `kubectl --context kind-quakeshift -
 
 Open `http://localhost:8000/events` to see saved detections or `http://localhost:8000/history/profiles` to see mode changes. Use `/events/{id}` for an event's station picks. To see a sample event, run the associator check above.
 
+## CI/CD
+
+[GitHub Actions](.github/workflows/ci.yml) lints and tests changes. On `main`, it also builds the images, deploys them to a fresh kind cluster, and checks Umbertide with a picker restart. Passing images are published to GitHub Container Registry with the commit hash.
+
 ## Documentation
 
 - [Project checklist](CHECKLIST.md) for shared tasks and presentation milestones

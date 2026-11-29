@@ -74,7 +74,8 @@ Use this as one shared list. Either teammate can pick up any unchecked item. Dis
 
 - [ ] Add Dockerfiles and `pytest` unit tests for the ingestor, pickers, associator, results API, evaluator, carbon signal, and carbon controller. Expose `/metrics` on the long-running services as defined in the contracts.
 - [ ] Send structured JSON logs to stdout. Include `timestamp`, `service`, and `profile`. Keep `window_id` or `event_id` in the seismic and results logs, and `reason` in the associator, carbon signal, and controller logs.
-- [ ] Set up GitHub Actions to lint and run `pytest` on pull requests, run a `kind` replay test, and build and publish images to GHCR on `main`. Stop a picker mid-replay and check that no events were lost or duplicated.
+- [x] Add [GitHub Actions](.github/workflows/ci.yml) for lint and `pytest` on pull requests and `main`. On `main`, build and deploy the images to `kind`, stop the picker during Umbertide, and check that the expected event appears once.
+- [ ] Confirm the first run on GitHub passes and publishes the tested images to the container registry.
 - [ ] Run the integrated system on `kind` with the real images. Check full replay, mode switches, backfill, and both dashboards. Keep the synthetic producer and mock picker for isolated tests.
 
 ### Assignment 1 feedback and architecture

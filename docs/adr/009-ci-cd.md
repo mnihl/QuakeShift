@@ -1,33 +1,29 @@
-# ADR-009: GitHub Actions with a self-hosted deploy runner
+# ADR-009: GitHub Actions with a temporary kind cluster
 
 **Status:** Accepted · **Use cases:** all
 
 ## Context
 
-The project needs a CI/CD pipeline with automated tests, builds, deployment and reproducible experiments. Our cluster runs locally, so GitHub's own runners cannot reach it.
+The project needs automated tests, builds, deployment, and a repeatable replay.
 
 ## Decision
 
-- **Pull requests** run on GitHub-hosted runners: lint, unit tests, a short **replay test** on a kind cluster created inside the job, and image builds.
-- **Merge to `main`** pushes images tagged with the commit hash to GitHub Container Registry.
-- A **self-hosted runner** on the machine that runs our cluster then applies the Kubernetes manifests and runs a smoke test. Only `main` may use this runner, so code from pull requests never reaches our machine.
-- Replay data, model versions and configuration are pinned in the repository, so experiments can be repeated.
+- GitHub-hosted runners lint and test pull requests and pushes to `main`. The workflow downloads the Umbertide recording for the picker tests.
+- On `main`, GitHub builds the Docker images and deploys them to a fresh kind cluster. The replay check stops the balanced picker and verifies that its replacement reads all 78 windows and the API returns the expected event once.
+- After the replay passes, GitHub publishes the tested images to GitHub Container Registry with the commit hash.
 
 ## Alternatives
 
 | Option | Why not |
 | --- | --- |
-| Argo CD (GitOps) | Nice for continuous syncing, but another system to install and learn. |
-| Jenkins or GitLab CI | Our code is on GitHub already. |
-| Deploy by hand | Not reproducible and not a CI/CD pipeline. |
+| Self-hosted runner | Deploys to our laptop cluster and requires keeping the runner online. |
+| Deploy by hand | Each person has to repeat the build and deployment sequence. |
 
 ## Consequences
 
-- ✅ Every change is tested on a real (small) Kubernetes cluster before merging.
-- ✅ Deployments are traceable to a commit.
-- ❌ The self-hosted runner must be kept running and isolated.
-- ❌ Spinning up kind in every pull request takes a few minutes.
+- Each deployment test starts with fresh Kafka and PostgreSQL data.
+- Published images are traceable to a commit. Updating the local demo cluster remains a separate step.
 
 ## Sustainability
 
-The replay test uses a short clip of data and only the lightest profile, so CI runs stay short. We do not run the full pipeline on every push to a branch, only on pull requests and `main`.
+The full deployment check runs on `main` with one three-minute clip and one active picker.
