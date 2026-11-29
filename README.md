@@ -109,7 +109,7 @@ kubectl --context kind-quakeshift -n quakeshift port-forward svc/results-api 800
 
 After rebuilding and loading the image, run `kubectl --context kind-quakeshift -n quakeshift rollout restart deployment/results-api` so the service picks up the new build.
 
-Open `http://localhost:8000/events` to see saved detections or `http://localhost:8000/history/profiles` to see mode changes. Use `/events/{id}` for an event's station picks. To see a sample event, run the associator check above.
+Open `http://localhost:8000/` for the operator console (events, carbon savings report, mode overrides, and threshold controls), `http://localhost:8000/events` for saved detections, `http://localhost:8000/report/carbon` for the baseline comparison, or `http://localhost:8000/history/profiles` for mode changes. Use `/events/{id}` for an event's station picks. To see a sample event, run the associator check above.
 
 ## CI/CD
 

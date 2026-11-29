@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QuakeShift Operator Console</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8; --green: #22c55e; --amber: #f59e0b; --red: #ef4444; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.45; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+    h1 { margin: 0; font-size: 1.4rem; }
+    h2 { margin: 0 0 12px; font-size: 1rem; color: var(--accent); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 600; font-size: 0.85rem; text-transform: uppercase; }
+    .eco { background: #14532d; color: #86efac; }
+    .balanced { background: #78350f; color: #fde68a; }
+    .performance { background: #1e3a8a; color: #93c5fd; }
+    .kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 0.9rem; margin-bottom: 12px; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    form { display: grid; gap: 8px; }
+    label { font-size: 0.82rem; color: var(--muted); display: grid; gap: 4px; }
+    input, select, button { padding: 7px 10px; border-radius: 6px; border: 1px solid var(--border); background: #0f172a; color: var(--text); font-size: 0.9rem; }
+    button { background: #0284c7; border-color: #0284c7; cursor: pointer; font-weight: 600; }
+    button.secondary { background: transparent; border-color: var(--border); }
+    button:hover { opacity: 0.9; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    tr.clickable { cursor: pointer; }
+    tr.clickable:hover { background: rgba(56, 189, 248, 0.08); }
+    #notice { margin-bottom: 12px; padding: 8px 12px; border-radius: 6px; display: none; font-size: 0.88rem; }
+    #notice.ok { display: block; background: #14532d; color: #bbf7d0; }
+    #notice.err { display: block; background: #7f1d1d; color: #fecaca; }
+    pre { background: #0f172a; padding: 10px; border-radius: 6px; overflow-x: auto; font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>QuakeShift Operator Console</h1>
+      <div class="muted">Carbon-aware seismic detection · live status, mode controls, and emissions report</div>
+    </div>
+    <button class="secondary" onclick="refreshAll()">Refresh</button>
+  </header>
+
+  <div id="notice"></div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Controller Status &amp; Mode Override</h2>
+      <div id="statusBox" class="kv"><span class="muted">Loading…</span></div>
+      <form id="overrideForm">
+        <div class="row">
+          <label style="flex:1">Profile
+            <select id="ovProfile"><option value="eco">eco</option><option value="balanced">balanced</option><option value="performance">performance</option></select>
+          </label>
+          <label style="width:110px">Minutes
+            <input id="ovMinutes" type="number" min="1" max="1440" value="30">
+          </label>
+        </div>
+        <label>Reason <input id="ovReason" type="text" value="operator test"></label>
+        <div class="row">
+          <button type="submit">Apply Override</button>
+          <button type="button" class="secondary" onclick="clearOverride()">Clear Override</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Carbon Thresholds</h2>
+      <form id="thresholdsForm">
+        <label>Low max (gCO₂/kWh → performance below) <input id="thLow" type="number" step="1" value="150"></label>
+        <label>High min (gCO₂/kWh → eco at or above) <input id="thHigh" type="number" step="1" value="300"></label>
+        <label>Cooldown (seconds) <input id="thCool" type="number" min="0" max="3600" value="180"></label>
+        <button type="submit">Update Thresholds</button>
+      </form>
+    </section>
+  </div>
+
+  <section class="card" style="margin-bottom:16px">
+    <h2>Carbon Savings Report (Actual vs Baselines)</h2>
+    <div id="reportSummary" class="muted" style="margin-bottom:8px">Loading…</div>
+    <table>
+      <thead><tr><th>Scenario</th><th>Energy (kWh)</th><th>Emissions (gCO₂e)</th><th>Recall (%)</th><th>Est. Cloud Cost (€)</th></tr></thead>
+      <tbody id="reportRows"></tbody>
+    </table>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Detected Earthquakes (click row for picks)</h2>
+      <table>
+        <thead><tr><th>ID</th><th>First Pick (UTC)</th><th>Stations</th><th>Profile</th><th>Source</th><th>Latency (s)</th></tr></thead>
+        <tbody id="eventsRows"></tbody>
+      </table>
+      <pre id="eventDetail" style="display:none"></pre>
+    </section>
+
+    <section class="card">
+      <h2>Profile Switch History</h2>
+      <table>
+        <thead><tr><th>Time</th><th>Switch</th><th>gCO₂/kWh</th><th>Lag</th><th>Replicas</th><th>Reason</th></tr></thead>
+        <tbody id="historyRows"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    function notify(msg, isErr = false) {
+      const el = $("notice");
+      el.textContent = msg;
+      el.className = isErr ? "err" : "ok";
+    }
+    async function api(url, opts = {}) {
+      const resp = await fetch(url, { headers: { "Content-Type": "application/json" }, ...opts });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.detail || `${resp.status} ${resp.statusText}`);
+      return data;
+    }
+
+    async function loadStatus() {
+      try {
+        const s = await api("/controller/status");
+        $("statusBox").innerHTML = `
+          <span>Active profile</span><span class="badge ${s.profile}">${s.profile}</span>
+          <span>Replicas</span><strong>${s.replicas}</strong>
+          <span>Grid intensity</span><strong>${s.latest_intensity_gco2_kwh ?? "—"} gCO₂/kWh</strong>
+          <span>Kafka lag</span><strong>${s.kafka_lag}</strong>
+          <span>Aftershock boost</span><strong>${s.aftershock_boost ? "ACTIVE" : "off"}</strong>
+          <span>Manual override</span><strong>${s.override ? `${s.override.profile} (until ${s.override.expires_at})` : "none"}</strong>
+          <span>Pending backfill</span><strong>${s.pending_backfill_count}</strong>`;
+        if (s.thresholds) {
+          $("thLow").value = s.thresholds.low_max_gco2_kwh;
+          $("thHigh").value = s.thresholds.high_min_gco2_kwh;
+          $("thCool").value = s.thresholds.cooldown_seconds;
+        }
+      } catch (err) {
+        $("statusBox").innerHTML = `<span class="muted">Controller unreachable: ${err.message}</span>`;
+      }
+    }
+
+    async function loadReport() {
+      const r = await api("/report/carbon");
+      const sav = r.savings_vs_always_performance;
+      $("reportSummary").textContent =
+        `Observed ${r.observed_hours} h · Saved ${sav.emissions_gco2e} gCO₂e (${sav.emissions_pct}%) and €${sav.estimated_cost_eur} vs always-performance · Events: ${r.events.total} (live ${r.events.live}, backfill added ${r.events.backfill_added})`;
+      const rows = [
+        ["Actual (Carbon-Aware)", r.actual],
+        ["Always Performance", r.baselines.always_performance],
+        ["Always Eco", r.baselines.always_eco],
+      ];
+      $("reportRows").innerHTML = rows.map(([label, b]) =>
+        `<tr><td>${label}</td><td>${b.energy_kwh}</td><td>${b.emissions_gco2e}</td><td>${b.recall_pct ?? "—"}</td><td>${b.estimated_cost_eur}</td></tr>`
+      ).join("");
+    }
+
+    async function loadEvents() {
+      const events = await api("/events");
+      $("eventsRows").innerHTML = events.length ? events.map((e) => `
+        <tr class="clickable" onclick="loadEventDetail(${e.id})">
+          <td>${e.id}</td><td>${e.first_pick_time}</td><td>${e.station_count}</td>
+          <td><span class="badge ${e.detected_by_profile}">${e.detected_by_profile}</span></td>
+          <td>${e.source}</td><td>${e.pipeline_latency_s != null ? e.pipeline_latency_s.toFixed(2) : "—"}</td>
+        </tr>`).join("") : `<tr><td colspan="6" class="muted">No events recorded yet.</td></tr>`;
+    }
+
+    async function loadEventDetail(id) {
+      const d = await api(`/events/${id}`);
+      $("eventDetail").style.display = "block";
+      $("eventDetail").textContent = JSON.stringify(d, null, 2);
+    }
+
+    async function loadHistory() {
+      const rows = await api("/history/profiles");
+      $("historyRows").innerHTML = rows.length ? rows.map((h) => `
+        <tr>
+          <td>${h.changed_at}</td><td>${h.from_profile || "—"} → ${h.to_profile}</td>
+          <td>${h.carbon_intensity}</td><td>${h.kafka_lag}</td><td>${h.replicas}</td><td>${h.reason}</td>
+        </tr>`).join("") : `<tr><td colspan="6" class="muted">No profile switches recorded yet.</td></tr>`;
+    }
+
+    $("overrideForm").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      try {
+        await api("/controller/override", {
+          method: "POST",
+          body: JSON.stringify({
+            profile: $("ovProfile").value,
+            duration_minutes: Number($("ovMinutes").value),
+            reason: $("ovReason").value,
+          }),
+        });
+        notify("Override applied.");
+        await loadStatus();
+      } catch (err) { notify(err.message, true); }
+    });
+
+    async function clearOverride() {
+      try {
+        await api("/controller/override", { method: "DELETE" });
+        notify("Override cleared.");
+        await loadStatus();
+      } catch (err) { notify(err.message, true); }
+    }
+
+    $("thresholdsForm").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      try {
+        await api("/controller/thresholds", {
+          method: "PUT",
+          body: JSON.stringify({
+            low_max_gco2_kwh: Number($("thLow").value),
+            high_min_gco2_kwh: Number($("thHigh").value),
+            cooldown_seconds: Number($("thCool").value),
+          }),
+        });
+        notify("Thresholds updated.");
+        await loadStatus();
+      } catch (err) { notify(err.message, true); }
+    });
+
+    async function refreshAll() {
+      await Promise.allSettled([loadStatus(), loadReport(), loadEvents(), loadHistory()]);
+    }
+    refreshAll();
+    setInterval(refreshAll, 15000);
+  </script>
+</body>
+</html>

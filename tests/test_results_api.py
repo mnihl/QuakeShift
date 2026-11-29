@@ -1,10 +1,14 @@
-from datetime import datetime
+import json
+import threading
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import Mock
 
 import pytest
 from fastapi import HTTPException
 
 from results_api import __main__ as api
+from results_api.report import build_carbon_report
 
 
 def test_event_filters_use_arrival_time_and_original_detection(monkeypatch):
@@ -47,3 +51,87 @@ def test_readiness_returns_503_when_postgres_is_unreachable(monkeypatch):
     with pytest.raises(HTTPException) as error:
         api.ready()
     assert error.value.status_code == 503
+
+
+def test_operator_page_and_carbon_report(monkeypatch):
+    page = api.index().body.decode("utf-8")
+    assert "QuakeShift Operator Console" in page
+    assert "/controller/override" in page and "/controller/thresholds" in page and "/report/carbon" in page
+
+    now = datetime(2026, 11, 29, 14, 0, tzinfo=timezone.utc)
+    changes = [
+        {"changed_at": "2026-11-29T12:00:00Z", "from_profile": "balanced", "to_profile": "eco", "carbon_intensity": 360.0, "replicas": 1},
+        {"changed_at": "2026-11-29T13:00:00Z", "from_profile": "eco", "to_profile": "performance", "carbon_intensity": 100.0, "replicas": 1},
+    ]
+    events = [
+        {"detected_by_profile": "performance", "source": "live", "updated_by": "live"},
+        {"detected_by_profile": "performance", "source": "backfill", "updated_by": "backfill"},
+    ]
+    backfills = [{"period_start": "2026-11-29T12:00:00Z", "period_end": "2026-11-29T13:00:00Z", "status": "done"}]
+
+    report = build_carbon_report(changes, events, backfills, now=now)
+    assert report["observed_hours"] == 2.0
+    assert report["actual"]["emissions_gco2e"] < report["baselines"]["always_performance"]["emissions_gco2e"]
+    assert report["actual"]["emissions_gco2e"] > report["baselines"]["always_eco"]["emissions_gco2e"]
+    assert report["savings_vs_always_performance"]["emissions_pct"] > 50.0
+    assert report["actual"]["recall_pct"] == 100.0 and report["baselines"]["always_eco"]["recall_pct"] == 50.0
+    assert report["savings_vs_always_performance"]["estimated_cost_eur"] > 0
+
+    monkeypatch.setattr(api, "fetch_rows", Mock(side_effect=[changes, events, backfills]))
+    monkeypatch.setattr(api, "fetch_host_energy_kwh", Mock(return_value=None))
+    endpoint_report = api.carbon_report()
+    assert endpoint_report["events"]["backfill_added"] == 1 and endpoint_report["backfill_periods"]["done"] == 1
+
+
+def test_controller_proxy_against_stub_controller_url(monkeypatch):
+    received = []
+
+    class StubController(BaseHTTPRequestHandler):
+        def _reply(self, code, payload):
+            raw = json.dumps(payload).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_GET(self):
+            received.append(("GET", self.path, None))
+            self._reply(200, {"profile": "balanced", "replicas": 1, "override": None})
+
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+            received.append(("POST", self.path, body))
+            self._reply(200, {"profile": body["profile"], "override": body})
+
+        def do_DELETE(self):
+            received.append(("DELETE", self.path, None))
+            self._reply(200, {"profile": "balanced", "override": None})
+
+        def do_PUT(self):
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+            received.append(("PUT", self.path, body))
+            if body["low_max_gco2_kwh"] >= body["high_min_gco2_kwh"]:
+                self._reply(422, {"detail": "invalid band"})
+            else:
+                self._reply(200, {"thresholds": body})
+
+        def log_message(self, format, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), StubController)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = server.server_address[1]
+    monkeypatch.setenv("CONTROLLER_URL", f"http://127.0.0.1:{port}")
+    try:
+        assert api.controller_status()["profile"] == "balanced"
+        ov = api.proxy_controller("POST", "/override", json.dumps({"profile": "eco", "duration_minutes": 10, "reason": "test"}).encode())
+        assert ov["override"]["profile"] == "eco"
+        assert api.controller_clear_override()["override"] is None
+        th = api.proxy_controller("PUT", "/thresholds", json.dumps({"low_max_gco2_kwh": 140, "high_min_gco2_kwh": 290, "cooldown_seconds": 120}).encode())
+        assert th["thresholds"]["low_max_gco2_kwh"] == 140
+        with pytest.raises(HTTPException) as bad:
+            api.proxy_controller("PUT", "/thresholds", json.dumps({"low_max_gco2_kwh": 300, "high_min_gco2_kwh": 200, "cooldown_seconds": 60}).encode())
+        assert bad.value.status_code == 422
+    finally:
+        server.shutdown()
+    assert [r[:2] for r in received] == [("GET", "/status"), ("POST", "/override"), ("DELETE", "/override"), ("PUT", "/thresholds"), ("PUT", "/thresholds")]

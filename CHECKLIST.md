@@ -59,7 +59,8 @@ Use this as one shared list. Either teammate can pick up any unchecked item. Dis
   - [x] Schedule `backfill-<id>` Jobs in the cleanest forecast window before Kafka's seven-day retention expires. Track progress in `backfill_periods`.
   - [x] Add `GET /status`, `POST /override`, `DELETE /override`, and `PUT /thresholds`.
   - Added [carbon_controller](carbon_controller/__main__.py) ([policy](carbon_controller/policy.py), [K8s client](carbon_controller/k8s.py), [Dockerfile](carbon_controller/Dockerfile)), least-privilege RBAC & Deployment in `k8s/carbon-controller/` (plus [mock pickers](k8s/carbon-controller/templates/mock-pickers.yaml)), updated [ADR-005](docs/adr/005-carbon-controller.md), unit tests in [tests/test_carbon_controller.py](tests/test_carbon_controller.py), and CI rollout verification on `kind`.
-- [ ] Add the minimal HTML/JS operator page. Connect the mode and threshold controls to the controller and test them against a stub controller URL. Add `GET /report/carbon` to compare emissions, recall, and estimated cloud compute cost with always-performance and always-eco.
+- [x] Add the minimal HTML/JS operator page. Connect the mode and threshold controls to the controller and test them against a stub controller URL. Add `GET /report/carbon` to compare emissions, recall, and estimated cloud compute cost with always-performance and always-eco.
+  - Added [results_api/static/index.html](results_api/static/index.html) (`GET /`), controller proxy routes (`/controller/*`), and counterfactual [results_api/report.py](results_api/report.py) (`GET /report/carbon`) in [results_api/__main__.py](results_api/__main__.py), verified against a stub HTTP controller in [tests/test_results_api.py](tests/test_results_api.py).
 
 ### Measure and display results
 
