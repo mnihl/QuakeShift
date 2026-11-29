@@ -50,7 +50,8 @@ Use this as one shared list. Either teammate can pick up any unchecked item. Dis
 
 ### Switch modes and run backfill
 
-- [ ] Build and deploy `carbon-signal`. Support a repeatable JSON scenario and a free European grid feed such as SMARD or Energy-Charts. Serve `GET /intensity`, `GET /forecast`, and `/metrics`.
+- [x] Build and deploy `carbon-signal`. Support a repeatable JSON scenario and a free European grid feed such as SMARD or Energy-Charts. Serve `GET /intensity`, `GET /forecast`, and `/metrics`.
+  - Added [carbon_signal](carbon_signal/__main__.py) ([default scenario](carbon_signal/scenarios/default.json), [Dockerfile](carbon_signal/Dockerfile), [k8s/carbon-signal/deployment.yaml](k8s/carbon-signal/deployment.yaml)) supporting cyclic scenario replay and the live Fraunhofer Energy-Charts feed (`AT` / EU zones) with automatic fallback, Prometheus `quakeshift_carbon_intensity_gco2_kwh`, unit tests, and CI deployment to `kind`.
 - [ ] Build and deploy `carbon-controller` with Kubernetes permissions for scaling `picker-*` Deployments and managing `backfill-*` Jobs. Use a small mock picker Deployment to test the controller before the real images are ready.
   - [ ] Switch modes for all three grid levels. Add cooldown and hysteresis, wait for the new picker to be ready before stopping the old one, and roll back if the switch fails.
   - [ ] Use Kafka lag from Prometheus to scale the active mode from 1 to N replicas. Step down to a lighter mode only if scaling is insufficient, and update the older controller decision to match.
@@ -75,7 +76,7 @@ Use this as one shared list. Either teammate can pick up any unchecked item. Dis
 - [ ] Add Dockerfiles and `pytest` unit tests for the ingestor, pickers, associator, results API, evaluator, carbon signal, and carbon controller. Expose `/metrics` on the long-running services as defined in the contracts.
 - [ ] Send structured JSON logs to stdout. Include `timestamp`, `service`, and `profile`. Keep `window_id` or `event_id` in the seismic and results logs, and `reason` in the associator, carbon signal, and controller logs.
 - [x] Add [GitHub Actions](.github/workflows/ci.yml) for lint and `pytest` on pull requests and `main`. On `main`, build and deploy the images to `kind`, stop the picker during Umbertide, and check that the expected event appears once.
-- [ ] Confirm the first run on GitHub passes and publishes the tested images to the container registry.
+- [x] Confirm the first run on GitHub passes and publishes the tested images to the container registry.
 - [ ] Run the integrated system on `kind` with the real images. Check full replay, mode switches, backfill, and both dashboards. Keep the synthetic producer and mock picker for isolated tests.
 
 ### Assignment 1 feedback and architecture

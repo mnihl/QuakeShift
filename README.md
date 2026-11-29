@@ -115,6 +115,20 @@ Open `http://localhost:8000/events` to see saved detections or `http://localhost
 
 [GitHub Actions](.github/workflows/ci.yml) lints and tests changes. On `main`, it also builds the images, deploys them to a fresh kind cluster, and checks Umbertide with a picker restart. Passing images are published to GitHub Container Registry with the commit hash.
 
+## Run the carbon signal locally
+
+Build and deploy `carbon-signal` to `kind` (defaults to the repeatable 6-step `scenario`; set `CARBON_SOURCE=energy-charts` for the live European grid feed):
+
+```powershell
+docker build -t quakeshift-carbon-signal:local carbon_signal
+kind load docker-image quakeshift-carbon-signal:local --name quakeshift
+kubectl --context kind-quakeshift apply -f k8s/carbon-signal/
+kubectl --context kind-quakeshift -n quakeshift rollout status deployment/carbon-signal --timeout=120s
+kubectl --context kind-quakeshift -n quakeshift port-forward svc/carbon-signal 8001:8001
+```
+
+Then open `http://localhost:8001/intensity` or `http://localhost:8001/forecast?hours=24`.
+
 ## Documentation
 
 - [Project checklist](CHECKLIST.md) for shared tasks and presentation milestones

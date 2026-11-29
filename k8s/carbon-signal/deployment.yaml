@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: carbon-signal
+  namespace: quakeshift
+  labels:
+    app: carbon-signal
+    app.kubernetes.io/component: carbon-signal
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: carbon-signal
+  template:
+    metadata:
+      labels:
+        app: carbon-signal
+        app.kubernetes.io/component: carbon-signal
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9100"
+        prometheus.io/path: /metrics
+    spec:
+      containers:
+        - name: carbon-signal
+          image: quakeshift-carbon-signal:local
+          imagePullPolicy: Never
+          env:
+            - name: CARBON_SOURCE
+              value: scenario
+            - name: CARBON_ZONE
+              value: AT
+            - name: SCENARIO_STEP_SECONDS
+              value: "60"
+          ports:
+            - name: http
+              containerPort: 8001
+            - name: metrics
+              containerPort: 9100
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: carbon-signal
+  namespace: quakeshift
+spec:
+  selector:
+    app: carbon-signal
+  ports:
+    - name: http
+      port: 8001
+      targetPort: http
