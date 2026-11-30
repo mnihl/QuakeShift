@@ -69,12 +69,14 @@ def test_operator_page_and_carbon_report(monkeypatch):
     }
     baseline = dict(measured, mode="always_performance", matches={}, host_emissions_gco2e=4)
     quiet = dict(measured, reference_count=0, clip="tyrol_quiet", host_emissions_gco2e=10)
-    report = build_carbon_report(events, backfills, [measured, baseline, quiet])
+    recovery = dict(baseline, clip="tyrol_small", study="backfill_recovery")
+    report = build_carbon_report(events, backfills, [measured, baseline, quiet, recovery])
     assert report["actual"]["recall_pct"] == 100
     assert report["baselines"]["always_performance"]["recall_pct"] == 0
     assert report["baselines"]["always_eco"]["recall_pct"] is None
     assert report["savings_vs_always_performance"]["emissions_pct"] == 50
     assert report["quiet_experiments"] == [quiet]
+    assert report["recovery_experiments"] == [recovery]
     other_clip = build_carbon_report(events, backfills, [measured, dict(baseline, clip="tyrol")])
     assert other_clip["savings_vs_always_performance"]["emissions_pct"] is None
 

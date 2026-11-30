@@ -82,6 +82,7 @@ def send_replay(clip, bootstrap, *, producer=None, stop_event=None):
     clip_start = datetime.fromisoformat(CLIPS[clip]["start_time"]).replace(tzinfo=timezone.utc)
     replay_start = time.monotonic()
     replay_offset = time.time() - clip_start.timestamp()
+    log_json(event="replay_started", clip=clip, replay_offset_s=replay_offset)
     count = 0
 
     for window in replay_windows(clip):

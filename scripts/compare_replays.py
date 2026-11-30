@@ -1,4 +1,4 @@
-"""Run the three replay modes on the dedicated quakeshift-experiments kind cluster."""
+"""Compare replay modes on the dedicated quakeshift-experiments kind cluster."""
 
 import argparse
 import json
@@ -11,19 +11,18 @@ from urllib.parse import urlencode
 
 from evaluator.__main__ import clip_bounds, evaluate
 from scripts.check_replay import wait_for
-from scripts.download_replay import CLIPS, QUIET_REPLAY
+from scripts.download_replay import CLIPS, EDGE_REPLAY, QUIET_REPLAY, RECOVERY_REPLAYS, SMALL_REPLAY
 
 CONTEXT = "kind-quakeshift-experiments"
 NAMESPACE = "quakeshift"
 MODES = ("carbon_aware", "always_performance", "always_eco")
 PROFILES = ("eco", "balanced", "performance")
-TYROL_CORE = "OE.SQTA,OE.MOTA,OE.WATA,OE.FETA"
 CORE = {
-    "umbertide": "IV.ATVO,IV.ATMI,IV.ATFO",
-    "tyrol": TYROL_CORE,
-    QUIET_REPLAY: TYROL_CORE,
+    "IV": "IV.ATVO,IV.ATMI,IV.ATFO",
+    "OE": "OE.SQTA,OE.MOTA,OE.WATA,OE.FETA",
 }
-WINDOWS = {"umbertide": 78, "tyrol": 117, QUIET_REPLAY: 468}
+WINDOWS = {"IV": 78, "OE": 117}
+EXTRA_IMAGES = {QUIET_REPLAY: "quiet", **dict.fromkeys(RECOVERY_REPLAYS, "small")}
 DIRTY_INTENSITY, CLEAN_INTENSITY = 360, 110
 EUR_PER_CPU_HOUR = 0.045
 RESULTS = Path(__file__).resolve().parents[1] / "results_api/replay_results.json"
@@ -51,6 +50,8 @@ def sql(statement):
 def scale(name, replicas):
     kubectl("scale", f"deployment/{name}", f"--replicas={replicas}")
     kubectl("rollout", "status", f"deployment/{name}", "--timeout=150s")
+    if replicas == 0:
+        wait_for(f"{name} pods to stop", lambda: not kubectl("get", "pods", "-l", f"app={name}", "-o", "name").strip(), 60)
 
 
 def configure_signal(dirty_seconds):
@@ -151,25 +152,36 @@ def energy_metrics(start, end, dirty_seconds, clean_seconds):
     }
 
 
-def trial(clip, mode, repeat, dirty_seconds, clean_seconds):
-    print(f"Starting {clip} {mode}, run {repeat}", flush=True)
+def prepare_replay(clip, profile):
+    network = CLIPS[clip]["network"]
     scale("carbon-controller", 0)
-    for profile in PROFILES:
-        scale(f"picker-{profile}", 0)
+    for other_profile in PROFILES:
+        scale(f"picker-{other_profile}", 0)
     kubectl("delete", "jobs", "-l", "app=backfill", "--ignore-not-found")
     sql("TRUNCATE events, association_picks, profile_changes, backfill_periods RESTART IDENTITY")
     kubectl("patch", "configmap/picker-config", "--type=merge", "-p",
-            json.dumps({"data": {"CORE_STATIONS": CORE[clip], "REPLAY_CLIP": clip}}))
-    scale("picker-performance" if mode == "always_performance" else "picker-eco", 1)
+            json.dumps({"data": {"CORE_STATIONS": CORE[network], "REPLAY_CLIP": clip}}))
+    scale(f"picker-{profile}", 1)
+
+
+def start_replay(clip, label, tag):
+    pod = f"replay-{clip}-{label}".replace("_", "-")
+    kubectl("delete", "pod", pod, "--ignore-not-found")
+    kubectl("run", pod, f"--image=quakeshift-ingestor:{tag}", "--image-pull-policy=Never", "--restart=Never",
+            "--env=KAFKA_BOOTSTRAP=kafka.quakeshift.svc:9092", "--command", "--", "python", "-m", "ingestor.send", clip)
+    return pod
+
+
+def trial(clip, mode, repeat, dirty_seconds, clean_seconds):
+    print(f"Starting {clip} {mode}, run {repeat}", flush=True)
+    network = CLIPS[clip]["network"]
+    first_profile = "eco" if mode == "carbon_aware" else mode.removeprefix("always_")
+    prepare_replay(clip, first_profile)
     start = start_signal()
     if mode == "carbon_aware":
         kubectl("scale", "deployment/carbon-controller", "--replicas=1")
 
-    pod = f"replay-{clip}-{mode}".replace("_", "-")
-    kubectl("delete", "pod", pod, "--ignore-not-found")
-    tag = "quiet" if clip == QUIET_REPLAY else "local"
-    kubectl("run", pod, f"--image=quakeshift-ingestor:{tag}", "--image-pull-policy=Never", "--restart=Never",
-            "--env=KAFKA_BOOTSTRAP=kafka.quakeshift.svc:9092", "--command", "--", "python", "-m", "ingestor.send", clip)
+    pod = start_replay(clip, mode, EXTRA_IMAGES.get(clip, "local"))
     duration = dirty_seconds + clean_seconds
     kubectl("wait", f"pod/{pod}", "--for=jsonpath={.status.phase}=Succeeded",
             f"--timeout={duration}s", timeout=duration + 15)
@@ -177,9 +189,11 @@ def trial(clip, mode, repeat, dirty_seconds, clean_seconds):
     finished = kubectl("get", f"pod/{pod}", "-o", "jsonpath={.status.containerStatuses[0].state.terminated.finishedAt}")
     if datetime.fromisoformat(finished).timestamp() > end:
         raise RuntimeError("Replay finished outside the observation window")
-    windows = next(log["windows"] for log in logs(pod) if log.get("event") == "done")
-    if windows != WINDOWS[clip]:
-        raise RuntimeError(f"Expected {WINDOWS[clip]} windows for {clip}, got {windows}")
+    replay_logs = logs(pod)
+    windows = next(log["windows"] for log in replay_logs if log.get("event") == "done")
+    expected_windows = 468 if clip == QUIET_REPLAY else WINDOWS[network]
+    if windows != expected_windows:
+        raise RuntimeError(f"Expected {expected_windows} windows for {clip}, got {windows}")
     wait_for("live picker offsets", lambda: caught_up("live-pickers", "waveforms"), 45)
     backfill = None
     if mode == "carbon_aware":
@@ -202,8 +216,13 @@ def trial(clip, mode, repeat, dirty_seconds, clean_seconds):
     time.sleep(max(0, end + 10 - time.time()))
     lower, upper = clip_bounds(clip)
     events = service("results-api", "http", "/events", since=lower.isoformat(), until=upper.isoformat())
+    replay_offset = None
+    if clip in RECOVERY_REPLAYS:
+        replay_offset = next(
+            (log["replay_offset_s"] for log in replay_logs if log.get("event") == "replay_started"), None,
+        )
     result = {
-        **evaluate(clip, events),
+        **evaluate(clip, events, replay_offset_s=replay_offset),
         **energy_metrics(start, end, dirty_seconds, clean_seconds),
         "mode": mode,
         "windows": windows,
@@ -218,25 +237,29 @@ def trial(clip, mode, repeat, dirty_seconds, clean_seconds):
         if result["estimated_picker_emissions_gco2e"] is None:
             raise RuntimeError("Quiet replay is missing energy samples")
         result.update(repeat=repeat, aftershock_boosts=boosts)
+    if clip in RECOVERY_REPLAYS:
+        result["study"] = "backfill_recovery"
     return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--clip", choices=CLIPS)
-    parser.add_argument("--mode", choices=MODES)
+    clips = [clip for clip in CLIPS if clip != EDGE_REPLAY]
+    parser.add_argument("--clip", choices=clips)
+    parser.add_argument("--mode", choices=(*MODES, "always_balanced"))
     parser.add_argument("--repeat", type=int, choices=range(1, 4), default=1)
     parser.add_argument("--resume", action="store_true", help="Skip runs already saved to the output file")
     parser.add_argument("--output", type=Path, default=RESULTS)
     args = parser.parse_args()
     # Only this dedicated cluster's replay tables are cleared between trials.
     results = json.loads(args.output.read_text(encoding="utf-8")) if args.output.exists() else []
-    clips = (args.clip,) if args.clip else [clip for clip in CLIPS if clip != QUIET_REPLAY]
+    clips = (args.clip,) if args.clip else [clip for clip in clips if clip not in EXTRA_IMAGES]
     for clip in clips:
         quiet = clip == QUIET_REPLAY
         dirty, clean = (420, 180) if quiet else (200, 80)
         configure_signal(dirty)
-        modes = ("always_performance", "carbon_aware") if quiet else MODES
+        # Quiet and tyrol_small compare performance against carbon-aware by default; pass --mode for eco or balanced.
+        modes = ("always_performance", "carbon_aware") if clip in (QUIET_REPLAY, SMALL_REPLAY) else MODES
         if args.mode:
             modes = (args.mode,)
         for repeat in range(1, args.repeat + 1):

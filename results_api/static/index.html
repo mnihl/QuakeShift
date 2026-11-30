@@ -98,6 +98,15 @@
     </table>
   </section>
 
+  <section class="card" style="margin-bottom:16px">
+    <h2>Smaller Earthquake Replays</h2>
+    <p class="muted">Times run from the first detected P wave to saving the event. The 60-second live target applies from magnitude 3.</p>
+    <table>
+      <thead><tr><th>Earthquake</th><th>Mode</th><th>Live detection</th><th>Backfill recovery</th></tr></thead>
+      <tbody id="recoveryRows"></tbody>
+    </table>
+  </section>
+
   <div class="grid">
     <section class="card">
       <h2>Detected Earthquakes (click row for picks)</h2>
@@ -181,6 +190,22 @@
           <td>${value(row.estimated_picker_emissions_gco2e, 5)}</td>
           <td>${value(row.host_emissions_gco2e, 3)}</td><td>${row.backfill?.windows ?? "—"}</td></tr>`;
       }).join("") || '<tr><td colspan="7" class="muted">Awaiting results</td></tr>';
+      const earthquakes = {
+        tyrol_small: "Western Austria · M3.1",
+        pillersee_25: "Pillersee · M2.0",
+        cagli: "Cagli · M2.7",
+      };
+      $("recoveryRows").innerHTML = (r.recovery_experiments ?? []).map((row) => {
+        const live = row.live_timings?.[0];
+        const recovered = row.backfill_timings?.[0];
+        let liveResult = row.live_recall ? "Found" : "Missed";
+        if (live) liveResult = `${value(live.pipeline_latency_s)} s (${live.profile})`;
+        let backfillResult = row.backfill ? "No additional match" : "—";
+        if (recovered) backfillResult = `Found after ${value(recovered.first_pick_to_save_s)} s`;
+        const mode = row.mode === "always_balanced" ? "Always balanced" : (modes[row.mode] ?? row.mode);
+        return `<tr><td>${earthquakes[row.clip] ?? row.clip}</td><td>${mode}</td>
+          <td>${liveResult}</td><td>${backfillResult}</td></tr>`;
+      }).join("") || '<tr><td colspan="4" class="muted">Awaiting results</td></tr>';
     }
 
     async function loadEvents() {

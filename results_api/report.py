@@ -32,8 +32,9 @@ def summarize(rows):
 
 
 def build_carbon_report(events, backfill_periods, measurements, *, measured_host_kwh=None):
-    earthquake_runs = [row for row in measurements if row["reference_count"]]
+    earthquake_runs = [row for row in measurements if row["reference_count"] and row.get("study") != "backfill_recovery"]
     quiet_runs = [row for row in measurements if not row["reference_count"]]
+    recovery_runs = [row for row in measurements if row.get("study") == "backfill_recovery"]
     totals = {key: summarize([row for row in earthquake_runs if row["mode"] == mode]) for key, mode in MODES.items()}
     actual, performance = totals["actual"], totals["always_performance"]
     comparable = bool(actual["clips"]) and actual["clips"] == performance["clips"]
@@ -58,6 +59,7 @@ def build_carbon_report(events, backfill_periods, measurements, *, measured_host
         },
         "experiments": earthquake_runs,
         "quiet_experiments": quiet_runs,
+        "recovery_experiments": recovery_runs,
         "events": {
             "total": len(events),
             "live": sum(event["source"] == "live" for event in events),

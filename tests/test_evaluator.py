@@ -41,3 +41,13 @@ def test_quiet_replay_has_no_catalogue_score():
     assert score["recall"] is None
     assert score["precision"] is None
     assert score["unmatched"] == [1]
+
+
+def test_backfill_delay_uses_replay_time_and_leaves_live_target_unmet():
+    recovered = event(1, "2024-10-16T01:15:46Z", "backfill", None)
+    recovered["created_at"] = "2024-10-16T02:18:16Z"
+    score = evaluate("tyrol_small", [recovered], replay_offset_s=3600)
+    assert score["live_recall"] == 0
+    assert score["recall"] == 1
+    assert score["backfill_timings"] == [{"reference_id": "20241016_0000007", "first_pick_to_save_s": 150}]
+    assert score["pipeline_latency_s"]["samples"] == 0

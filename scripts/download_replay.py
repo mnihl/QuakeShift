@@ -17,12 +17,16 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 ROUTING_URL = "https://geofon.gfz.de/eidaws/routing/1/query"
+ITALY_STATIONS = ("ATVO", "ATMI", "ATFO", "ATPC", "MURB", "APEC")
 TYROL_STATIONS = ("SQTA", "MOTA", "WATA", "WTTA", "FETA", "RETA", "DAVA", "ABTA", "LESA")
 QUIET_REPLAY = "tyrol_quiet"
+SMALL_REPLAY = "tyrol_small"
+EDGE_REPLAY = "visso"
+RECOVERY_REPLAYS = (SMALL_REPLAY, "pillersee_25", "cagli")
 CLIPS = {
     "umbertide": {
         "network": "IV",
-        "stations": ("ATVO", "ATMI", "ATFO", "ATPC", "MURB", "APEC"),
+        "stations": ITALY_STATIONS,
         "start_time": "2023-03-09T19:07:06",
         "end_time": "2023-03-09T19:10:06",
         "filename": "umbertide_20230309.mseed",
@@ -40,6 +44,34 @@ CLIPS = {
         "start_time": "2024-10-30T02:20:00",
         "end_time": "2024-10-30T02:29:30",
         "filename": "tyrol_quiet_20241030.mseed",
+    },
+    SMALL_REPLAY: {
+        "network": "OE",
+        "stations": TYROL_STATIONS,
+        "start_time": "2024-10-16T01:14:44",
+        "end_time": "2024-10-16T01:17:44",
+        "filename": "tyrol_small_20241016.mseed",
+    },
+    "pillersee_25": {
+        "network": "OE",
+        "stations": TYROL_STATIONS,
+        "start_time": "2024-01-25T00:23:00",
+        "end_time": "2024-01-25T00:26:00",
+        "filename": "pillersee_20240125.mseed",
+    },
+    "cagli": {
+        "network": "IV",
+        "stations": ITALY_STATIONS,
+        "start_time": "2024-04-10T13:32:50",
+        "end_time": "2024-04-10T13:35:50",
+        "filename": "cagli_20240410.mseed",
+    },
+    EDGE_REPLAY: {
+        "network": "IV",
+        "stations": ITALY_STATIONS,
+        "start_time": "2023-05-11T23:40:58",
+        "end_time": "2023-05-11T23:43:58",
+        "filename": "visso_20230511.mseed",
     },
 }
 

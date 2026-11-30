@@ -37,7 +37,7 @@ def match_events(reference, events):
     return matches, used
 
 
-def evaluate(clip, events):
+def evaluate(clip, events, *, replay_offset_s=None):
     start, end = clip_bounds(clip)
     with REFERENCE.open(encoding="utf-8", newline="") as file:
         reference = [
@@ -60,6 +60,16 @@ def evaluate(clip, events):
                 "origin_to_commit_s": round(latency + offset, 3),
             })
     values = [timing["pipeline_latency_s"] for timing in timings]
+    recovered = sorted(matches.keys() - live.keys())
+    backfill_timings = []
+    if replay_offset_s is not None:
+        for reference_id in recovered:
+            event, _ = matches[reference_id]
+            if event["source"] != "backfill":
+                continue
+            first_pick = datetime.fromisoformat(event["first_pick_time"]).timestamp() + replay_offset_s
+            saved = datetime.fromisoformat(event["created_at"]).timestamp()
+            backfill_timings.append({"reference_id": reference_id, "first_pick_to_save_s": round(saved - first_pick, 3)})
     return {
         "clip": clip,
         "reference_count": len(reference),
@@ -69,7 +79,8 @@ def evaluate(clip, events):
         "recall": len(matches) / len(reference) if reference else None,
         "precision": len(matches) / len(events) if reference and events else None,
         "live_recall": len(live) / len(reference) if reference else None,
-        "recovered": sorted(matches.keys() - live.keys()),
+        "recovered": recovered,
+        "backfill_timings": backfill_timings,
         "live_timings": timings,
         "pipeline_latency_s": {
             "samples": len(values),
