@@ -1,8 +1,8 @@
 # QuakeShift — architecture
 
-QuakeShift detects earthquakes in live data from European seismometer stations using pretrained models. It changes how much computing it does depending on the carbon intensity of the electricity grid. Everything runs in Docker on a local Kubernetes cluster, on CPUs only. We do not train any models.
+QuakeShift replays recordings from European seismometer stations at their original speed and detects likely earthquakes as the data arrives. It adjusts the picker to the carbon intensity of the grid and can recheck recordings later. The services run on CPUs in a local Kubernetes cluster. The energy tracker runs on the host laptop.
 
-![QuakeShift architecture overview](docs/architecture/overview.svg)
+![QuakeShift architecture overview](docs/architecture/overview.png)
 
 **Contents:** [1. Specification](#1-project-specification) · [2. Use cases](#2-architecturally-significant-use-cases) · [3. Architecture](#3-architecture) · [4. Decisions](#4-architecture-decisions)
 
@@ -20,13 +20,15 @@ QuakeShift detects earthquakes in live data from European seismometer stations u
 
 | ID | Feature |
 | --- | --- |
-| F1 | Read live station data from GEOFON, or replay recorded data of past earthquakes. |
-| F2 | Pick P and S arrivals with STA/LTA, PhaseNet or EQTransformer. |
+| F1 | Download archived station data and replay it at the original speed. |
+| F2 | Pick P and S arrivals with PhaseNet or EQTransformer. Eco uses STA/LTA to decide which windows to check. |
 | F3 | Combine picks from several stations into earthquakes, store them and serve them through an HTTP API. |
 | F4 | Switch between three processing profiles (eco, balanced, performance) based on the carbon intensity of the grid. |
 | F5 | Back-fill: when the grid is clean, re-check eco periods with EQTransformer to find missed earthquakes. |
 | F6 | Evaluate detections against the EMSC catalogue (recall, precision, delay). |
 | F7 | Dashboards for system health, model behaviour, energy use and emissions. |
+| F8 | Operator console for viewing detections, overriding the active profile, and changing carbon thresholds. |
+| F9 | Replay comparison of always-eco, always-performance, and carbon-aware runs, including backfill recovery and estimated emissions. |
 
 | Profile | When | What runs |
 | --- | --- | --- |
@@ -43,7 +45,7 @@ Targets are a first draft; we check them on replayed data.
 | N1 | Latency | An earthquake of magnitude ≥ 3 is saved within **60 s** of the first P wave reaching a station, in every profile. | Compare the reviewed arrival with the first live database commit at 1× replay. See [timing and delivery](CONTRACTS.md#1-timing-and-delivery). |
 | N2 | Throughput | With 10 stations, the Kafka lag of the live pickers does not grow over 10 minutes. | Kafka lag metric |
 | N3 | Detection quality | Recall ≥ **90 %** for magnitude ≥ 3 in performance and balanced, ≥ **80 %** in eco. | Evaluator vs EMSC |
-| N4 | Energy efficiency | Eco uses at least **50 % less** energy per station-hour than performance. | CodeCarbon |
+| N4 | Energy efficiency | Eco uses at least **50 % less** picker energy per station-hour than performance. | Compare estimated picker energy on the same station set and replay duration. |
 | N5 | Fault tolerance | If a picker pod crashes, no waveform window is lost and processing restarts within 1 minute. | Kill a pod during replay |
 | N6 | Scalability | More stations only need more Kafka partitions and picker pods, no code changes. | Replay with 5 and 20 stations |
 | N7 | Reproducibility | The same replay, model versions and configuration give the same earthquakes. | CI replay test |
@@ -53,63 +55,76 @@ Targets are a first draft; we check them on replayed data.
 
 ## 2. Architecturally significant use cases
 
-![QuakeShift use cases](docs/architecture/use-cases.svg)
+![QuakeShift use cases](docs/architecture/use-cases.png)
 
 | Use case | What happens | Why it shapes the architecture |
 | --- | --- | --- |
-| **UC1 Detect earthquakes** | Station data flows through ingestor, picker and associator into PostgreSQL. | Needs a streaming pipeline with a buffer between services (Kafka) and drives the latency target N1. |
-| **UC2 Switch processing profile** | The carbon controller picks a profile and swaps the picker Deployments. | Needs a controller with Kubernetes access and a handover without data loss (shared Kafka consumer group). |
-| **UC3 Back-fill eco periods** | When the grid is clean, a job re-reads eco periods with EQTransformer. | Needs data to stay available after it is processed (Kafka retention) and duplicate-safe writes. |
-| **UC4 Evaluate against EMSC** | The evaluator compares our earthquakes with the EMSC catalogue. | Needs repeatable replays and quality metrics for each profile (N3, N7). |
-| UC5 Browse earthquakes and dashboards | The user reads earthquakes from the API and watches Grafana. | Needs a results store and monitoring, but adds no new structure. |
+| **UC1 Detect earthquakes** | Save likely earthquakes from station recordings. | Live detection target (N1). |
+| **UC2 Adjust the picker profile** | Low carbon favours performance, medium favours balanced, and high favours eco. Lag, aftershock boosts, and operator overrides can change the choice. | Needs a controller with Kubernetes access and safe handover between pickers. |
+| **UC3 Recheck saved recordings** | Schedules a separate job to re-read eco periods with EQTransformer, preferably when the grid is cleaner. | Needs data to stay available after it is processed (Kafka retention) and duplicate-safe writes. |
+| **UC4 Evaluate detections** | The evaluator compares our earthquakes with the EMSC catalogue. | Needs repeatable replays and quality metrics for each profile (N3, N7). |
+| **UC5 View results and metrics** | The operator reads earthquake results and watches Grafana. | Needs a results store and monitoring. |
 
 ## 3. Architecture
 
 ### Components
 
-![QuakeShift component diagram](docs/architecture/components.svg)
+![QuakeShift component diagram](docs/architecture/components.png)
+
+A dashed «use» arrow points from a component to something it depends on. For example, the associator uses Kafka and PostgreSQL.
 
 | Component | Responsibility |
 | --- | --- |
-| **Ingestor** | Reads GEOFON or replay files and sends the latest 60 seconds of data per station to Kafka every 10 seconds. |
+| **Ingestor** | Reads recordings downloaded through EIDA and sends 60-second windows to Kafka every 10 seconds. |
 | **Kafka** | Topic `waveforms` (kept 7 days) and topic `picks`. Buffers data between services and keeps it for back-fill. |
-| **Live picker** | Three Deployments, one per profile, in the same Kafka consumer group. Only one runs at a time. |
-| **Back-fill job** | Kubernetes Job that re-reads an eco period with EQTransformer and writes extra picks. |
-| **Associator** | Groups P-wave picks from at least three stations within 10 s. Saves events in PostgreSQL and merges overlapping detections within one regional run. |
+| **Live picker** | Reads waveform windows from Kafka and sends likely wave arrival times back as picks. The three profiles share one Kafka consumer group. |
+| **Back-fill job** | Rechecks saved waveform windows from eco periods with EQTransformer and sends any extra picks to Kafka. |
+| **Associator** | Groups P-wave picks from at least three stations within 10 seconds. Saves events in PostgreSQL and merges overlapping detections within one regional run. |
 | **PostgreSQL** | Stores earthquakes and the history of profile changes. |
-| **Results API** | FastAPI service: `GET /events`. |
-| **Carbon signal** | Serves the simulated carbon intensity from a scenario file (`GET /intensity`). |
-| **Carbon controller** | Every 30 s reads the carbon signal and the Kafka lag, chooses a profile, scales the Deployments and starts back-fill jobs. If the lag keeps growing, it steps up one profile even when the grid is dirty. |
-| **Evaluator** | Compares our earthquakes (via the API) with EMSC and exports recall, precision and delay as metrics. |
-| **Prometheus / Grafana** | Collect `/metrics` from all services and show dashboards and alerts. |
+| **Results API** | Serves the console, events, and reports. Forwards operator controls to the controller. |
+| **Carbon signal** | Provides current and forecast grid carbon intensity from a scenario or live feed. |
+| **Carbon controller** | Uses grid carbon intensity and Kafka lag to manage pickers. Schedules backfill for cleaner periods and starts jobs through Kubernetes. |
+| **Evaluator** | Compares results from the API with a saved EMSC reference file. |
+| **Prometheus** | Collects metrics such as detection latency, Kafka lag, host energy, and CPU use. |
+| **Grafana** | Reads metrics from Prometheus and displays them on dashboards. |
+| **CodeCarbon host exporter** | Runs on the host laptop outside Kubernetes and exposes estimated host CPU, GPU, and RAM energy to Prometheus. |
 
 ### Behaviour
-
-**Live detection (UC1)**
-
-*The linear happy-path diagram for UC1 was removed following architecture review; it is being replaced by a Picker Crash & Deduplicated Redelivery sequence diagram (see [CHECKLIST.md](CHECKLIST.md)).*
 
 **Carbon-aware profile switch (UC2)**
 
 ![Profile switch](docs/architecture/seq-mode-switch.svg)
 
-**Green back-fill (UC3)**
+**Schedule and run backfill (UC3)**
 
 ![Back-fill](docs/architecture/seq-backfill.svg)
 
-### Main classes
+**Recover after a picker restart**
+
+![Kafka redelivery and duplicate handling](docs/architecture/seq-redelivery.svg)
+
+### Data model
 
 ![QuakeShift class diagram](docs/architecture/class.svg)
+
+### Deployment
+
+![QuakeShift deployment on a laptop](docs/architecture/deployment.svg)
+
+### Timing and duplicate handling
+
+- **Latency.** The 60-second target starts at the first P-wave arrival in the station set and ends when PostgreSQL confirms the first live save. For a 1× replay, shift the reviewed arrival onto the replay clock. The live dashboard uses the earliest P arrival picked by the system. Report misses separately and keep backfill out of the live metric.
+- **Duplicates.** Kafka consumers confirm a message after saving their output, so a crash can repeat a window. The associator uses the pick ID for exact repeats and keeps the higher-confidence pick for the same station and wave type within 0.5 seconds. Overlapping event ranges in the same regional run share one row. Backfill can add evidence to that row while preserving its original live timing. [Exact timing and delivery rules](CONTRACTS.md#1-timing-and-delivery)
 
 ### CI/CD and monitoring
 
 - **Pull requests and `main`:** GitHub Actions runs lint and tests, including the Umbertide picker tests.
 - **On `main`:** build the images, deploy them to a temporary kind cluster, and replay Umbertide with a picker restart. Publish the tested images to GitHub Container Registry with the commit hash.
-- **Monitoring:** Prometheus scrapes latency, Kafka lag, active profile, CPU, memory, energy and evaluation scores. Grafana alerts when the lag keeps growing or a station stops sending data.
+- **Monitoring:** Prometheus collects latency, Kafka lag, active profile, CPU, memory, host energy and evaluation scores. Grafana displays metrics from Prometheus.
 
 ### Carbon metrics
 
-CodeCarbon runs on the host and estimates CPU, GPU and RAM energy. Prometheus uses container CPU time from cAdvisor to estimate the share used by the pickers and backfill. Replay emissions multiply host energy by the simulated grid intensity for each part of the run.
+CodeCarbon runs in machine mode on the laptop, outside Kubernetes. Its CPU, GPU and RAM estimate includes other activity on the host. We estimate the picker and backfill share using their CPU time from cAdvisor divided by the host's busy CPU time. The replay report multiplies each interval's energy by its simulated grid intensity and adds the results. Report host and estimated picker figures separately. [Energy accounting](docs/adr/008-measurement-and-monitoring.md)
 
 ## 4. Architecture decisions
 

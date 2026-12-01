@@ -4,7 +4,7 @@
 
 ## Decision
 
-Measure live latency from the first P wave reaching a station to the first database commit. Keep the 60-second target from Assignment 1. Time from the third station helps us understand how quickly the system finishes once it has enough picks.
+Measure latency from the first P arrival in the station set to the first live database commit. Keep the 60-second target from Assignment 1. Use a reviewed arrival shifted onto the 1× replay clock for an independent check. The live metric uses the earliest P pick available at commit. Time from the third station is a diagnostic. Backfill-only events have no live latency.
 
 Kafka can deliver a message again, so consumers confirm it after saving their output. The pipeline identifies waveform windows by ID, merges nearby picks from the same station and phase, and saves one event for overlapping time ranges in each regional run. Back-fill adds evidence to the same event and keeps its original live timing. [Timing and delivery rules](../../CONTRACTS.md#1-timing-and-delivery)
 

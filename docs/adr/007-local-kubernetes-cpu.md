@@ -17,7 +17,7 @@ The course requires deployment on Kubernetes and asks us to justify the deployme
 
 | Option | Why not |
 | --- | --- |
-| Serverless functions | The pickers read a continuous stream and keep a model loaded; cold starts would break the 60 s target. |
+| Serverless functions | The pickers read a continuous stream and keep a model loaded. Repeated cold starts would consume part of the 60 s budget. |
 | Docker Compose | Simpler, but has no Deployments or scaling API, so no real dynamic redeployment. |
 | Managed cloud Kubernetes | Costs money and is not needed to show the behaviour. We could choose a low-carbon region there, which we cannot do locally. |
 | GPU nodes | We have none; the models are small enough for CPU. |
@@ -31,4 +31,4 @@ The course requires deployment on Kubernetes and asks us to justify the deployme
 
 ## Sustainability
 
-We use hardware we already own instead of renting new servers. CPU-only small models keep power use low. We cannot pick a greener cloud region, so we shift work in **time** (ADR-006) instead of in **space**.
+We use hardware we already own. The work stays on the laptop, and the controller can shift backfill to a cleaner time. The replay scenario supplies simulated grid intensity for the emissions comparison. [Measurement boundary](008-measurement-and-monitoring.md)

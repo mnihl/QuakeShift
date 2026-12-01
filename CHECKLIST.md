@@ -83,17 +83,17 @@ Use this as one shared list. Either teammate can pick up any unchecked item. Dis
 
 ### Assignment 1 feedback and architecture
 
-- [ ] Fix [use-cases.puml](docs/architecture/use-cases.puml). Remove `<<include>>` from UC3 to UC1, show the Grid Carbon Source outside the system, and add an Operator actor. Keep UC1 at overview level.
-- [ ] Fix [components.puml](docs/architecture/components.puml). Use UML provided and required interfaces and `<<use>>` dependencies. Keep actors, queues, database icons, and runtime data-flow arrows in the overview or sequence diagrams as appropriate.
-- [ ] Fix [class.puml](docs/architecture/class.puml). Add types, visibility, and missing domain classes. Remove the runtime `CarbonController ..> Picker` link and rename `origin_time` to `first_pick_time`.
-- [ ] Create `deployment.puml` and its SVG. Show the host, `kind` cluster, `quakeshift` namespace, Deployments, StatefulSets, backfill Job, and container artifacts.
-- [ ] Fix [seq-mode-switch.puml](docs/architecture/seq-mode-switch.puml). Show low (performance), medium (balanced), and high (eco) in an `alt` block, with lag checks, cooldown, hysteresis, readiness, and rollback.
-- [ ] Fix [seq-backfill.puml](docs/architecture/seq-backfill.puml). Show forecast scheduling, Kafka polling, and updates to `backfill_periods`.
-- [ ] Draw the crash and deduplication sequence. Show Kafka polling, a picker crashing mid-window, redelivery, and a database update that avoids creating a duplicate.
-- [ ] Render the UML diagrams in monochrome and re-export the SVGs.
+- [x] Simplify the [use-case diagram](docs/architecture/use-cases.png). Keep UC1 brief. Backfill is a separate use case because it can run later, so a mandatory `«include»` link does not fit.
+- [x] Redraw the [component diagram](docs/architecture/components.png) in the lecture style. Show static dependencies with dashed `«use»` arrows.
+- [x] Update the [class diagram](docs/architecture/class.svg) with data types, visibility, relationships, and the fields used in the code.
+- [x] Add the [deployment diagram](docs/architecture/deployment.svg) with the laptop, `kind` cluster, namespace, workloads, and images.
+- [x] Update [profile switching](docs/architecture/seq-mode-switch.svg) with all three carbon bands, lag, hysteresis, cooldown, readiness, and rollback.
+- [x] Update [backfill](docs/architecture/seq-backfill.svg) with forecast scheduling, Kafka polling, and period status updates.
+- [x] Add [picker restart and redelivery](docs/architecture/seq-redelivery.svg) to explain why repeated picks do not create a second event.
+- [x] Render all architecture diagrams in monochrome and verify the exports.
 - [x] Record the timing and duplicate rules in [ADR-010](docs/adr/010-latency-and-deduplication.md). Align [ADR-002](docs/adr/002-postgresql-results-store.md) with the agreed database schema and event matching rule.
-- [ ] Update [ADR-004](docs/adr/004-profile-switch-by-scaling.md) through [ADR-009](docs/adr/009-ci-cd.md) for mode switching and scaling, the aftershock boost, forecast and retention deadlines, containers versus serverless and region versus grid intensity, host energy accounting, and the picker crash test.
-- [ ] Update [ARCHITECTURE.md](ARCHITECTURE.md) and the [overview diagram](docs/architecture/overview.svg) to match the system that runs. Give the overview a clear color key.
+- [x] Align [ADR-004](docs/adr/004-profile-switch-by-scaling.md) through [ADR-009](docs/adr/009-ci-cd.md) with the implemented switch, backfill, deployment, measurement, and recovery checks.
+- [x] Update [ARCHITECTURE.md](ARCHITECTURE.md) and the [overview diagram](docs/architecture/overview.png) to show what runs locally and how it is evaluated.
 
 ### Experiments and presentation
 

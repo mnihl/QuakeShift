@@ -48,4 +48,4 @@ Publish the latest 60 seconds every 10 seconds. This fits EQTransformer, and Sei
 
 ## Sustainability
 
-This is the core energy lever. Eco runs the neural network only on suspicious windows of fewer stations. We will measure the saving with CodeCarbon (target N4: eco ≥ 50 % less energy per station-hour than performance).
+This is the core energy lever. Eco runs the neural network only on suspicious windows of fewer stations. We estimate the picker saving from host CodeCarbon energy and container CPU share (target N4: eco ≥ 50 % less picker energy per station-hour than performance; see [ADR-008](008-measurement-and-monitoring.md)).

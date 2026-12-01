@@ -1,0 +1,32 @@
+@startuml deployment
+!include style.iuml
+!pragma layout smetana
+skinparam nodesep 25
+skinparam ranksep 28
+
+node "Laptop" as Laptop <<device>> {
+  artifact "CodeCarbon host exporter\n(Python process, HTTP :9105)" as Energy
+
+  node "kind cluster\nSingle node in Docker" as Cluster <<executionEnvironment>> {
+    package "quakeshift namespace" {
+      node "Deployment pods" as Services <<executionEnvironment>> {
+        artifact "QuakeShift images\nIngestor, pickers, associator, results API\nCarbon signal, carbon controller" as Apps
+        artifact "Monitoring images\nKafka exporter, Prometheus, Grafana" as Monitoring
+      }
+      node "StatefulSet pods" as Stores <<executionEnvironment>> {
+        artifact "Kafka image\n(KRaft broker, 7-day retention)" as Kafka
+        artifact "PostgreSQL image\n(events, profile_changes, backfill_periods)" as DB
+      }
+      node "Job pods" as Workers <<executionEnvironment>> {
+        artifact "Backfill, evaluator and topic setup\nPicker, evaluator and Kafka images" as Jobs
+      }
+    }
+  }
+}
+
+Monitoring -- Energy : HTTP :9105\n(host.docker.internal)
+Apps -[hidden]down- Monitoring
+Kafka -[hidden]down- DB
+Services -[hidden]right- Stores
+Stores -[hidden]right- Workers
+@enduml

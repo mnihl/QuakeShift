@@ -2,25 +2,42 @@
 !include style.iuml
 !include seq-style.iuml
 
-title Green back-fill
+participant "Carbon controller" as Controller
+participant "Carbon signal" as Signal
+database PostgreSQL as DB
+participant Kubernetes
+participant "Backfill job" as Backfill
+participant Kafka
+participant Associator
 
-participant "Carbon\ncontroller" as ctl #$control
-participant "Kubernetes" as k8s #$external
-participant "Back-fill\njob" as job #$pipeline
-queue "Kafka" as k #$store
-participant "Associator" as as #$pipeline
-database "PostgreSQL" as db #$store
-
-ctl -> ctl : grid is clean again
-ctl -> k8s : start back-fill for\nlast eco period
-k8s -> job : start
-job -> k : re-read eco period
-loop each window
-  job -> job : EQTransformer
-  job -> k : picks
+Controller -> DB : save completed eco period as pending
+Controller -> Signal : read grid forecast
+Signal --> Controller : forecast
+Controller -> Controller : choose a slot before\nrecordings expire
+opt Slot found
+  Controller -> DB : mark period scheduled
 end
-k -> as : picks
-as -> db : save missed earthquakes
 
-note over job, k : Kafka keeps waveforms for 7 days
+opt Slot is due or grid is clean, and lag is low enough
+  Controller -> Kubernetes : create backfill Job
+  Controller -> DB : mark period running
+  Kubernetes -> Backfill : start job
+  Backfill -> Kafka : seek to the start of the period
+  loop Waveform windows in the period
+    Backfill -> Kafka : poll waveform window
+    Kafka --> Backfill : saved samples
+    Backfill -> Backfill : find arrivals with\nEQTransformer
+    Backfill -> Kafka : publish in-period picks,\nthen commit offset
+  end
+  Associator -> Kafka : poll picks
+  Kafka --> Associator : picks
+  Associator -> DB : add missed events or merge new evidence
+  Controller -> Kubernetes : check job status
+  Kubernetes --> Controller : job status
+  alt Job succeeded
+    Controller -> DB : count added and updated events\nand mark period done
+  else Job failed or disappeared
+    Controller -> DB : retry later or mark expired
+  end
+end
 @enduml

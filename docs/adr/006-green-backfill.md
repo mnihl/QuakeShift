@@ -4,16 +4,13 @@
 
 ## Context
 
-In eco mode we process fewer stations and use a weaker model, so small earthquakes can be missed. We want to find them later, but only when electricity is cleaner.
+Eco checks fewer stations and skips quiet windows, so it can miss smaller earthquakes. Backfill checks those recordings again and tries to run when electricity is cleaner.
 
 ## Decision
 
-When the grid is clean and the live lag is low, the carbon controller starts a Kubernetes **Job** for the last eco period that has not been back-filled. The job:
+The controller records completed eco periods in PostgreSQL. It uses the grid forecast to choose a cleaner slot before the oldest recording expires. A due slot or a clean grid can start a job when live lag is low. Within 12 hours of expiry, it schedules the period immediately, still subject to the lag check.
 
-1. uses its own consumer group `backfill` and seeks the `waveforms` topic to the start of the eco period,
-2. runs **EQTransformer** on all stations for that period,
-3. writes the picks to the `picks` topic, marked as `backfill`,
-4. marks the period as done in PostgreSQL.
+The Job seeks the `waveforms` topic with its own `backfill` group, runs EQTransformer on all stations, and publishes only picks inside the period. The controller records whether the Job finished, needs a retry, or expired.
 
 The associator adds missed earthquakes or merges extra picks into overlapping events. It keeps the original timing and profile of live detections. [Event matching](010-latency-and-deduplication.md)
 
@@ -34,4 +31,4 @@ The associator adds missed earthquakes or merges extra picks into overlapping ev
 
 ## Sustainability
 
-The heavy model runs when the carbon intensity is low, so the same computation causes fewer emissions. This is time-shifting, the main idea of carbon-aware computing.
+Running EQTransformer at lower carbon intensity reduces emissions for the same work. The replay comparisons also count the energy added by running backfill.

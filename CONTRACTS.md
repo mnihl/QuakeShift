@@ -21,7 +21,7 @@ Delivery is **at-least-once** across Kafka; consumers commit offsets **only afte
 | Level | Identity | Mechanism |
 | --- | --- | --- |
 | **1. Waveform window** | Kafka key `"{network}.{station}"`, payload field `window_id = "{network}.{station}:{window_start_iso}"` | Idempotent Kafka producer (`enable.idempotence=true`). Reprocessing a window on crash or profile switch is expected and safe. |
-| **2. Pick** | Same `(station, phase)` with `pick_time` within **±0.5 s** | Associator merges matching picks inside its rolling window and keeps the highest `probability`. Covers redelivery, overlapping windows, and back-fill picks. |
+| **2. Pick** | Exact repeat `(source, pick_id)`, or same `(station, phase)` within **±0.5 s** | PostgreSQL keeps one pending pick per source and ID, replacing it only if confidence rises. The associator merges nearby picks and keeps the highest `probability`. Covers redelivery, overlapping windows, and backfill. |
 | **3. Event** | Overlapping time ranges (`event_window`) in a single regional run | Merge the picks and stations into the existing event, or insert a new event when there is no match. PostgreSQL's GiST exclusion constraint prevents overlapping rows. |
 
 ### Association
@@ -144,7 +144,7 @@ Every long-running HTTP service exposes:
 - `GET /events?since=&until=&profile=&source=` — return an array of earthquakes, newest first by first pick time. `since` includes the boundary and `until` excludes it. Use timestamps with a UTC offset. Profile and source refer to the first detection.
 - `GET /events/{id}` — single earthquake with contributing picks.
 - `GET /history/profiles` — return the profile switch log from `profile_changes`, newest first.
-- `GET /report/carbon` — recorded replay scores and energy estimates for carbon-aware, always-performance, and always-eco runs. `quiet_experiments` reports picker and backfill emissions by grid period.
+- `GET /report/carbon` — replay scores and energy estimates. `quiet_experiments` reports emissions by grid period. `recovery_experiments` shows live and backfill outcomes for the smaller earthquake.
 
 ---
 
@@ -176,7 +176,7 @@ For the Tyrol replay, use `OE.SQTA,OE.MOTA,OE.WATA,OE.FETA` for `CORE_STATIONS`.
 
 ### Observability & Dashboard Conventions
 - **Prometheus pod discovery.** Each service pod includes the scrape annotations `prometheus.io/scrape: "true"`, `prometheus.io/port: "9100"`, and `prometheus.io/path: "/metrics"`.
-- **Grafana dashboards.** Keep `ai-pipeline.json` and `system-energy.json` under `monitoring/grafana/dashboards/`. The Grafana manifests load both.
+- **Grafana dashboards.** Keep Grafana dashboards under `k8s/monitoring/grafana/dashboards/` (currently `quakeshift.json`; split `ai-pipeline.json` and `system-energy.json` tracked in [CHECKLIST.md](CHECKLIST.md)).
 
 ### Required Prometheus Metric Names
 - `quakeshift_pipeline_latency_seconds` (Histogram, labels `stage` and `profile`, with finite buckets at 1, 2, 5, 10, 15, 20, 30, 45, 60, 90, and 120 s). Use `stage="end_to_end"` for first P arrival to first live commit, and `stage="after_third_station"` for the diagnostic.

@@ -2,70 +2,89 @@
 !include style.iuml
 !pragma layout smetana
 skinparam classAttributeIconSize 0
-skinparam classFontStyle bold
-skinparam classFontSize 15
-skinparam classAttributeFontSize 13
-skinparam classBorderThickness 1.4
-skinparam ArrowFontSize 12
-skinparam nodesep 50
-skinparam ranksep 60
-skinparam circledCharacterRadius 10
+hide circle
 hide empty members
 
-title QuakeShift – class diagram
-
-class Ingestor #$pipeline;line:$pipelineLine {
-  + run()
-}
-class Associator #$pipeline;line:$pipelineLine {
-  min_stations = 3
-  + add(pick)
-}
-interface Picker #$pipeline;line:$pipelineLine {
-  + pick(window): list<Pick>
-}
-class PhaseNetPicker #$pipeline;line:$pipelineLine
-class EQTransformerPicker #$pipeline;line:$pipelineLine
-class EcoPicker #$pipeline;line:$pipelineLine {
-  sta_lta_threshold
-  core_stations
+class WaveformWindow {
+  + window_id: String
+  + station: String
+  + window_start: Timestamp
+  + window_end: Timestamp
+  + sample_rate_hz: Integer
+  + channels: Map<String, List<Real>>
 }
 
-class WaveformWindow #$store;line:$storeLine {
-  station
-  start_time
-  samples
-}
-class Pick #$store;line:$storeLine {
-  station
-  phase: P or S
-  time
-}
-class Event #$store;line:$storeLine {
-  origin_time
-  station_count
+class Pick {
+  + pick_id: String
+  + station: String
+  + phase: Phase
+  + pick_time: Timestamp
+  + probability: Real
+  + profile: Profile
+  + source: DetectionSource
 }
 
-class CarbonController #$control;line:$controlLine {
-  + step()
-}
-enum Profile #$control;line:$controlLine {
-  ECO
-  BALANCED
-  PERFORMANCE
+class Event {
+  + id: Integer
+  + first_pick_time: Timestamp
+  + last_pick_time: Timestamp
+  + station_count: Integer
+  + detected_by_profile: Profile
+  + source: DetectionSource
+  + updated_by: DetectionSource
+  + pipeline_latency_s: Real [0..1]
 }
 
-Ingestor ..> WaveformWindow : creates
-WaveformWindow <.. Picker : reads
-Picker <|.. PhaseNetPicker
-Picker <|.. EQTransformerPicker
-Picker <|.. EcoPicker
-EcoPicker o-- PhaseNetPicker : uses
-Picker ..> Pick : creates
-Pick <.. Associator : reads
-Associator ..> Event : creates
-Event "1" o-- "3..*" Pick
+class ProfileChange {
+  + changed_at: Timestamp
+  + from_profile: Profile [0..1]
+  + to_profile: Profile
+  + carbon_intensity: Real
+  + kafka_lag: Integer
+  + replicas: Integer
+  + reason: String
+}
 
-CarbonController ..> Profile : chooses
-CarbonController ..> Picker : switches
+class BackfillPeriod {
+  + id: Integer
+  + period_start: Timestamp
+  + period_end: Timestamp
+  + retention_deadline: Timestamp
+  + scheduled_for: Timestamp [0..1]
+  + status: BackfillStatus
+}
+
+enum Profile <<enumeration>> {
+  eco
+  balanced
+  performance
+}
+
+enum Phase <<enumeration>> {
+  P
+  S
+}
+
+enum DetectionSource <<enumeration>> {
+  live
+  backfill
+}
+
+enum BackfillStatus <<enumeration>> {
+  pending
+  scheduled
+  running
+  done
+  expired
+}
+
+WaveformWindow "1" -right- "0..*" Pick : window_id
+Pick "3..*" -right- "0..1" Event : evidence
+BackfillPeriod "0..1" -up- "0..*" Pick : backfill_period_id
+
+Event -[hidden]down- ProfileChange
+BackfillPeriod -[hidden]down- Profile
+Profile -[hidden]right- Phase
+Phase -[hidden]right- DetectionSource
+DetectionSource -[hidden]right- BackfillStatus
 @enduml

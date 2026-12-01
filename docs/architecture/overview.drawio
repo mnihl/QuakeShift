@@ -1,0 +1,199 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram id="overview" name="Overview">
+    <mxGraphModel grid="1" guides="1" page="1" pageScale="1" pageWidth="1260" pageHeight="685">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="laptop" value="Laptop (local host)" vertex="1" parent="1" style="rounded=0;html=0;fillColor=#fafafa;strokeColor=#444444;strokeWidth=1.5;dashed=1;dashPattern=6 4;fontColor=#222222;fontFamily=Arial;fontSize=15;fontStyle=1;align=left;verticalAlign=top;spacingLeft=14;spacingTop=10;">
+          <mxGeometry x="210" y="18" width="820" height="606" as="geometry" />
+        </mxCell>
+        <mxCell id="cluster" value="kind cluster (quakeshift namespace · CPU-only containers)" vertex="1" parent="1" style="rounded=0;html=0;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=14;fontStyle=1;align=left;verticalAlign=top;spacingLeft=14;spacingTop=10;">
+          <mxGeometry x="228" y="54" width="784" height="466" as="geometry" />
+        </mxCell>
+        <mxCell id="pickers-group" value="Picker workloads" vertex="1" parent="1" style="rounded=0;html=0;fillColor=#f7f7f7;strokeColor=#666666;strokeWidth=1.2;dashed=1;dashPattern=4 3;fontColor=#333333;fontFamily=Arial;fontSize=12;fontStyle=1;align=center;verticalAlign=top;spacingTop=6;">
+          <mxGeometry x="488" y="90" width="188" height="162" as="geometry" />
+        </mxCell>
+
+        <!-- External inputs on the left -->
+        <mxCell id="miniseed" value="MiniSEED recordings&#10;(GEOFON / EIDA)" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#f5f5f5;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=13;">
+          <mxGeometry x="18" y="116" width="160" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="grid-source" value="Grid carbon source&#10;(Scenario / Energy-Charts)" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#f5f5f5;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=13;">
+          <mxGeometry x="18" y="302" width="160" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="emsc" value="EMSC reference CSV&#10;(Catalogue truth)" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#f5f5f5;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=13;">
+          <mxGeometry x="18" y="444" width="160" height="52" as="geometry" />
+        </mxCell>
+
+        <!-- Row 1: Detection pipeline -->
+        <mxCell id="ingestor" value="Ingestor&#10;(1× replay)" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=13;">
+          <mxGeometry x="248" y="116" width="102" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="waveforms" value="Kafka: waveforms&#10;(7-day retention)" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#f5f5f5;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=13;">
+          <mxGeometry x="368" y="116" width="106" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="live-picker" value="Live picker&#10;(eco · balanced · perf)" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=13;">
+          <mxGeometry x="502" y="116" width="160" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="backfill-job" value="Backfill job&#10;(EQTransformer)" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=13;">
+          <mxGeometry x="502" y="186" width="160" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="picks" value="Kafka: picks&#10;(3 partitions)" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#f5f5f5;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=13;">
+          <mxGeometry x="692" y="116" width="100" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="associator" value="Associator&#10;(3-station rule)" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=13;">
+          <mxGeometry x="814" y="116" width="118" height="52" as="geometry" />
+        </mxCell>
+
+        <!-- Row 2: Carbon control, storage & API -->
+        <mxCell id="signal" value="Carbon signal&#10;(intensity &amp; forecast)" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=13;">
+          <mxGeometry x="248" y="302" width="142" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="controller" value="Carbon controller&#10;(switch, scale, backfill)" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=13;">
+          <mxGeometry x="488" y="302" width="188" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="postgres" value="PostgreSQL&#10;(events · switches · backfill)" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#f5f5f5;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=13;">
+          <mxGeometry x="814" y="218" width="178" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="results-api" value="Results API &amp; Console&#10;(events, reports, overrides)" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=13;">
+          <mxGeometry x="814" y="316" width="178" height="54" as="geometry" />
+        </mxCell>
+
+        <!-- Row 3: Evaluation & Observability -->
+        <mxCell id="evaluator" value="Evaluator job&#10;(recall, precision, delay)" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=13;">
+          <mxGeometry x="248" y="444" width="166" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="prometheus" value="Prometheus&#10;(/metrics &amp; cAdvisor)" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=13;">
+          <mxGeometry x="502" y="444" width="160" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="grafana" value="Grafana&#10;(dashboards)" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=13;">
+          <mxGeometry x="814" y="444" width="178" height="52" as="geometry" />
+        </mxCell>
+
+        <!-- Host-only exporter outside kind cluster -->
+        <mxCell id="codecarbon" value="CodeCarbon host exporter  (outside containers · machine-mode CPU, GPU &amp; RAM energy · HTTP :9105)" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#f5f5f5;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=13;fontStyle=1;">
+          <mxGeometry x="248" y="554" width="744" height="46" as="geometry" />
+        </mxCell>
+
+        <!-- External Operator on the right -->
+        <mxCell id="operator" value="Operator" vertex="1" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;spacingTop=6;html=0;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=15;">
+          <mxGeometry x="1172" y="362" width="40" height="58" as="geometry" />
+        </mxCell>
+
+        <!-- Solid data/query edges -->
+        <mxCell id="e-miniseed-ing" source="miniseed" target="ingestor" value="" edge="1" parent="1" style="edgeStyle=none;html=0;endArrow=classic;endFill=1;strokeColor=#222222;strokeWidth=1.4;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-ing-wf" source="ingestor" target="waveforms" value="" edge="1" parent="1" style="edgeStyle=none;html=0;endArrow=classic;endFill=1;strokeColor=#222222;strokeWidth=1.4;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-wf-live" source="waveforms" target="live-picker" value="" edge="1" parent="1" style="edgeStyle=none;html=0;endArrow=classic;endFill=1;strokeColor=#222222;strokeWidth=1.4;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-wf-bf" source="waveforms" target="backfill-job" value="re-read" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=classic;endFill=1;strokeColor=#222222;strokeWidth=1.4;fontFamily=Arial;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-live-picks" source="live-picker" target="picks" value="" edge="1" parent="1" style="edgeStyle=none;html=0;endArrow=classic;endFill=1;strokeColor=#222222;strokeWidth=1.4;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-bf-picks" source="backfill-job" target="picks" value="extra picks" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=classic;endFill=1;strokeColor=#222222;strokeWidth=1.4;fontFamily=Arial;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0.5;entryY=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-picks-assoc" source="picks" target="associator" value="" edge="1" parent="1" style="edgeStyle=none;html=0;endArrow=classic;endFill=1;strokeColor=#222222;strokeWidth=1.4;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-assoc-pg" source="associator" target="postgres" value="" edge="1" parent="1" style="edgeStyle=none;html=0;endArrow=classic;endFill=1;strokeColor=#222222;strokeWidth=1.4;exitX=0.5;exitY=1;entryX=0.33;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-api-pg" source="results-api" target="postgres" value="query" edge="1" parent="1" style="edgeStyle=none;html=0;endArrow=classic;endFill=1;strokeColor=#222222;strokeWidth=1.4;fontFamily=Arial;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.5;entryY=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-grid-sig" source="grid-source" target="signal" value="" edge="1" parent="1" style="edgeStyle=none;html=0;endArrow=classic;endFill=1;strokeColor=#222222;strokeWidth=1.4;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-sig-ctl" source="signal" target="controller" value="gCO₂/kWh" edge="1" parent="1" style="edgeStyle=none;html=0;endArrow=classic;endFill=1;strokeColor=#222222;strokeWidth=1.4;fontFamily=Arial;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-emsc-eval" source="emsc" target="evaluator" value="" edge="1" parent="1" style="edgeStyle=none;html=0;endArrow=classic;endFill=1;strokeColor=#222222;strokeWidth=1.4;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-eval-api" source="evaluator" target="results-api" value="GET /events" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=classic;endFill=1;strokeColor=#222222;strokeWidth=1.4;fontFamily=Arial;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=0.72;exitY=0;entryX=0;entryY=0.78;">
+          <mxGeometry x="0.34" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="368" y="410" />
+              <mxPoint x="760" y="410" />
+              <mxPoint x="760" y="358" />
+            </Array>
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-graf-prom" source="grafana" target="prometheus" value="query metrics" edge="1" parent="1" style="edgeStyle=none;html=0;endArrow=classic;endFill=1;strokeColor=#222222;strokeWidth=1.4;fontFamily=Arial;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=1;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-op-api" source="operator" target="results-api" value="events &amp; controls" edge="1" parent="1" style="edgeStyle=none;html=0;startArrow=classic;startFill=1;endArrow=classic;endFill=1;strokeColor=#222222;strokeWidth=1.4;fontFamily=Arial;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=0;exitY=0.32;exitPerimeter=0;exitDx=-6;entryX=1;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-op-graf" source="operator" target="grafana" value="dashboards" edge="1" parent="1" style="edgeStyle=none;html=0;startArrow=classic;startFill=1;endArrow=classic;endFill=1;strokeColor=#222222;strokeWidth=1.4;fontFamily=Arial;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=0;exitY=0.68;exitPerimeter=0;exitDx=-6;entryX=1;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Dashed control & monitoring edges -->
+        <mxCell id="e-ctl-pickers" source="controller" target="pickers-group" value="scale &amp; run jobs (K8s API)" edge="1" parent="1" style="edgeStyle=none;html=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=8;strokeColor=#222222;strokeWidth=1.4;fontFamily=Arial;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.5;entryY=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-ctl-pg" source="controller" target="postgres" value="switches &amp; periods" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=8;strokeColor=#222222;strokeWidth=1.4;fontFamily=Arial;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=1;exitY=0.28;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="746" y="317" />
+              <mxPoint x="746" y="245" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-api-ctl" source="results-api" target="controller" value="overrides" edge="1" parent="1" style="edgeStyle=none;html=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=8;strokeColor=#222222;strokeWidth=1.4;fontFamily=Arial;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=0;exitY=0.35;entryX=1;entryY=0.62;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-ctl-prom" source="controller" target="prometheus" value="read lag" edge="1" parent="1" style="edgeStyle=none;html=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=8;strokeColor=#222222;strokeWidth=1.4;fontFamily=Arial;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry x="-0.45" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-prom-cc" source="prometheus" target="codecarbon" value="scrape host energy (:9105)" edge="1" parent="1" style="edgeStyle=none;html=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=8;strokeColor=#222222;strokeWidth=1.4;fontFamily=Arial;fontSize=12;fontColor=#222222;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.45;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Clean Legend at bottom -->
+        <mxCell id="leg-solid-a" value="" vertex="1" parent="1" style="shape=point;fillColor=none;strokeColor=none;">
+          <mxGeometry x="220" y="650" width="1" height="1" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-solid-b" value="" vertex="1" parent="1" style="shape=point;fillColor=none;strokeColor=none;">
+          <mxGeometry x="268" y="650" width="1" height="1" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-solid-edge" source="leg-solid-a" target="leg-solid-b" value="" edge="1" parent="1" style="edgeStyle=none;endArrow=classic;endFill=1;strokeColor=#222222;strokeWidth=1.4;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-solid-txt" value="Data flow / query" vertex="1" parent="1" style="text;html=0;fontFamily=Arial;fontSize=13;fontColor=#333333;align=left;verticalAlign=middle;">
+          <mxGeometry x="276" y="637" width="130" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-dash-a" value="" vertex="1" parent="1" style="shape=point;fillColor=none;strokeColor=none;">
+          <mxGeometry x="430" y="650" width="1" height="1" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-dash-b" value="" vertex="1" parent="1" style="shape=point;fillColor=none;strokeColor=none;">
+          <mxGeometry x="478" y="650" width="1" height="1" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-dash-edge" source="leg-dash-a" target="leg-dash-b" value="" edge="1" parent="1" style="edgeStyle=none;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=8;strokeColor=#222222;strokeWidth=1.4;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-dash-txt" value="Control / metrics scraping" vertex="1" parent="1" style="text;html=0;fontFamily=Arial;fontSize=13;fontColor=#333333;align=left;verticalAlign=middle;">
+          <mxGeometry x="486" y="637" width="180" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-box" value="" vertex="1" parent="1" style="rounded=0;fillColor=#f5f5f5;strokeColor=#222222;strokeWidth=1.4;">
+          <mxGeometry x="692" y="641" width="22" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-box-txt" value="Data store, archive, or host exporter" vertex="1" parent="1" style="text;html=0;fontFamily=Arial;fontSize=13;fontColor=#333333;align=left;verticalAlign=middle;">
+          <mxGeometry x="722" y="637" width="240" height="26" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

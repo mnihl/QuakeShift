@@ -16,6 +16,8 @@ Run each profile as its own Kubernetes **Deployment**: `picker-eco`, `picker-bal
 
 Kafka automatically hands the stations (partitions) over to the new pods, starting from the last committed offset.
 
+If the new pods fail readiness, scale them back to zero and keep the old profile running. Scale the active Deployment first when Kafka lag rises. The controller only moves to a lighter profile if lag stays high at the replica limit. [Controller rules](005-carbon-controller.md)
+
 ## Alternatives
 
 | Option | Why not |

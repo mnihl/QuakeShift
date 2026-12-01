@@ -1,0 +1,36 @@
+@startuml seq-redelivery
+!include style.iuml
+!include seq-style.iuml
+
+participant Picker
+participant Kafka
+participant Associator
+database PostgreSQL as DB
+
+Picker -> Kafka : poll waveform window
+Kafka --> Picker : window
+Picker -> Kafka : publish picks
+note over Picker : Picker crashes before committing the window offset.
+... Picker restarts ...
+Picker -> Kafka : poll waveform window again
+Kafka --> Picker : same window
+Picker -> Kafka : publish picks, then commit window offset
+
+loop Each delivered pick
+  Associator -> Kafka : poll pick
+  Kafka --> Associator : pick
+  Associator -> DB : save pending pick by source and ID\n(skip exact repeats)
+  opt New evidence forms a three-station group
+    Associator -> Associator : merge repeated station and phase picks within 0.5 s
+    alt One matching event range
+      Associator -> DB : update the event with merged evidence
+    else No matching range
+      Associator -> DB : insert event
+    else Multiple matches
+      Associator -> Associator : flag overlap for review
+    end
+  end
+  DB --> Associator : commit acknowledged
+  Associator -> Kafka : commit pick offset
+end
+@enduml

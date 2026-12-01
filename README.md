@@ -124,7 +124,7 @@ python -m monitoring.host_energy
 
 From another terminal, apply `kubectl apply -k k8s/monitoring/prometheus` and `kubectl apply -k k8s/monitoring/grafana`. Run `kubectl -n quakeshift port-forward svc/grafana 3000:3000` and open the QuakeShift dashboard.
 
-Prometheus reaches the host exporter at `host.docker.internal:9105` on Docker Desktop. For other setups, update the host target in [prometheus.yml](k8s/monitoring/prometheus/prometheus.yml). CodeCarbon estimates host CPU, GPU, and RAM energy. The picker estimate allocates a share using pod CPU time divided by host busy CPU time.
+Prometheus reaches the host exporter at `host.docker.internal:9105` on Docker Desktop. For other setups, update the host target in [prometheus.yml](k8s/monitoring/prometheus/prometheus.yml). CodeCarbon runs on the laptop outside the cluster and estimates host CPU, GPU, and RAM energy in machine mode. Picker and backfill energy are estimated from their pod CPU time as a share of host busy CPU time. [Measurement boundary](docs/adr/008-measurement-and-monitoring.md)
 
 ## Compare processing modes
 
@@ -141,6 +141,18 @@ python -m scripts.compare_replays --clip tyrol_quiet --repeat 2
 ```
 
 The nine stations supplied 468 windows from 30 October 2024, 02:20–02:29:30 UTC. EMSC showed no event within 1.5° of the Tyrol reference location for the interval plus one minute on either side. Each trial measures seven dirty minutes and three clean minutes. The report estimates picker and backfill emissions separately for each period and keeps the host total alongside them.
+
+Pass `tyrol_small`, `pillersee_25`, `cagli`, or `visso` to `python scripts/download_replay.py` to download an additional recording. To compare modes on the first three, build the optional image and select a clip.
+
+```powershell
+docker build -f ingestor/Dockerfile --build-arg SMALL_REPLAY=true -t quakeshift-ingestor:small .
+kind load docker-image quakeshift-ingestor:small --name quakeshift-experiments
+python -m scripts.compare_replays --clip cagli --output "$env:TEMP/quakeshift-cagli.json"
+```
+
+Run the comparison again with `--mode always_balanced` to add a Balanced run to the same output file. For events found by backfill, the output reports the time from the first P-wave pick to when the event was saved.
+
+For Visso, build the ingestor with `--build-arg EDGE_REPLAY=true` and pass `visso` to `python -m ingestor.send`. Compare the saved station picks with the [reviewed INGV arrivals](https://webservices.ingv.it/fdsnws/event/1/query?eventid=34956701&includearrivals=true).
 
 ## CI/CD
 
@@ -178,9 +190,9 @@ Check status (`http://localhost:8002/status`), apply a manual override (`POST /o
 
 - [Project checklist](CHECKLIST.md) for shared tasks and presentation milestones
 - [Interface contracts](CONTRACTS.md): Kafka topics/schemas, PostgreSQL DDL, HTTP APIs, K8s conventions, and latency/deduplication definitions
-- [Architecture](ARCHITECTURE.md): specification, use cases, components, and diagrams *(updates tracked in checklist)*
+- [Architecture](ARCHITECTURE.md): specification, use cases, components, sequence, data model, and deployment diagrams
 - [Architecture decisions (ADRs)](ARCHITECTURE.md#4-architecture-decisions): design choices, alternatives, and sustainability trade-offs
-- [Diagram editing guide](docs/architecture/README.md): PlantUML sources and SVG export instructions
+- [Diagram editing guide](docs/architecture/README.md): Draw.io and PlantUML sources and export instructions
 - [Local vs server deployment](DEPLOYMENT_COMPARISON.md): deployment trade-offs and the local-first rationale
 
 ## Team members

@@ -2,27 +2,48 @@
 !include style.iuml
 !include seq-style.iuml
 
-title Carbon-aware mode switch
+participant "Carbon controller" as Controller
+participant "Carbon signal" as Signal
+participant Prometheus
+database PostgreSQL as DB
+participant Kubernetes
 
-participant "Carbon\ncontroller" as ctl #$control
-participant "Carbon\nsignal" as cs #$control
-participant "Kubernetes" as k8s #$external
-participant "Eco\npickers" as eco #$pipeline
-participant "Performance\npickers" as perf #$pipeline
-database "PostgreSQL" as db #$store
+Controller -> Signal : read current grid intensity
+Signal --> Controller : intensity
+Controller -> Prometheus : read live picker lag
+Prometheus --> Controller : lag
+Controller -> DB : check for a live event in the last 10 min
+DB --> Controller : recent event?
 
-loop every 30 s
-  ctl -> cs : current intensity?
-  cs --> ctl : high
-  ctl -> ctl : choose profile: eco
-  opt profile changed
-    ctl -> k8s : scale eco pickers up
-    k8s -> eco : start
-    ctl -> k8s : scale performance pickers down
-    k8s -> perf : stop
-    ctl -> db : log mode change
+alt Operator override or recent live event
+  Controller -> Controller : use override, otherwise\nboost to performance
+else High Kafka lag
+  Controller -> Controller : scale current profile first;\nstep down at max replicas
+else Normal grid-based choice
+  Controller -> Controller : apply hysteresis\naround band edges
+  alt Low intensity
+    Controller -> Controller : choose performance
+  else Medium intensity
+    Controller -> Controller : choose balanced
+  else High intensity
+    Controller -> Controller : choose eco
+  end
+  opt Switch cooldown still active
+    Controller -> Controller : keep current profile
   end
 end
 
-note over eco, perf : same Kafka consumer group, so no data is lost
+alt Profile changes
+  Controller -> Kubernetes : scale up the new picker
+  Controller -> Kubernetes : wait for readiness
+  alt New picker is ready
+    Controller -> Kubernetes : stop the old picker
+    Controller -> DB : record switch and any completed eco period
+  else Readiness times out
+    Controller -> Kubernetes : stop the new picker\nand keep the old one running
+  end
+else Only replica count changes
+  Controller -> Kubernetes : scale the current picker
+  Controller -> DB : record scaling decision
+end
 @enduml

@@ -1,0 +1,156 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram id="components" name="Components">
+    <mxGraphModel grid="1" guides="1" page="1" pageScale="1" pageWidth="850" pageHeight="830">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="recording" value="«artifact»&#10;MiniSEED recording" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=15;">
+          <mxGeometry x="24" y="24" width="204" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="ingestor" value="«component»&#10;Ingestor" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=15;">
+          <mxGeometry x="348" y="24" width="176" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="picker" value="«component»&#10;Live picker" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=15;">
+          <mxGeometry x="24" y="166" width="204" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="kafka" value="«component»&#10;Kafka" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=15;">
+          <mxGeometry x="348" y="166" width="176" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="associator" value="«component»&#10;Associator" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=15;">
+          <mxGeometry x="644" y="166" width="176" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="backfill" value="«component»&#10;Backfill" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=15;">
+          <mxGeometry x="24" y="248" width="204" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="catalogue" value="«artifact»&#10;EMSC reference CSV" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=15;">
+          <mxGeometry x="24" y="334" width="204" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="evaluator" value="«component»&#10;Evaluator" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=15;">
+          <mxGeometry x="348" y="334" width="176" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="codecarbon" value="«component»&#10;CodeCarbon host exporter" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=15;">
+          <mxGeometry x="24" y="424" width="204" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="results" value="«component»&#10;Results API" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=15;">
+          <mxGeometry x="348" y="454" width="176" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="database" value="«component»&#10;PostgreSQL" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=15;">
+          <mxGeometry x="644" y="454" width="176" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="prometheus" value="«component»&#10;Prometheus" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=15;">
+          <mxGeometry x="24" y="544" width="204" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="controller" value="«component»&#10;Carbon controller" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=15;">
+          <mxGeometry x="348" y="596" width="176" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="signal" value="«component»&#10;Carbon signal" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=15;">
+          <mxGeometry x="644" y="596" width="176" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="grafana" value="«component»&#10;Grafana" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=15;">
+          <mxGeometry x="24" y="672" width="204" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="kubernetes" value="«component»&#10;Kubernetes" vertex="1" parent="1" style="rounded=0;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=15;">
+          <mxGeometry x="348" y="732" width="176" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="ingestor-uses-recording" source="ingestor" target="recording" value="«use»" edge="1" parent="1" style="edgeStyle=none;html=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=9;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=1;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ingestor-uses-kafka" source="ingestor" target="kafka" value="«use»" edge="1" parent="1" style="edgeStyle=none;html=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=9;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="picker-uses-kafka" source="picker" target="kafka" value="«use»" edge="1" parent="1" style="edgeStyle=none;html=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=9;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.25;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="backfill-uses-kafka" source="backfill" target="kafka" value="«use»" edge="1" parent="1" style="edgeStyle=none;html=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=9;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;exitX=1;exitY=0.35;entryX=0;entryY=0.75;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="associator-uses-kafka" source="associator" target="kafka" value="«use»" edge="1" parent="1" style="edgeStyle=none;html=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=9;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=1;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="associator-uses-database" source="associator" target="database" value="«use»" edge="1" parent="1" style="edgeStyle=none;html=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=9;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;exitX=0.90;exitY=1;entryX=0.90;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="evaluator-uses-catalogue" source="evaluator" target="catalogue" value="«use»" edge="1" parent="1" style="edgeStyle=none;html=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=9;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=1;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="evaluator-uses-results" source="evaluator" target="results" value="«use»" edge="1" parent="1" style="edgeStyle=none;html=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=9;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="results-uses-database" source="results" target="database" value="«use»" edge="1" parent="1" style="edgeStyle=none;html=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=9;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="results-uses-prometheus" source="results" target="prometheus" value="«use»" edge="1" parent="1" style="edgeStyle=none;html=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=9;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;exitX=0;exitY=0.68;entryX=1;entryY=0.22;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="results-uses-controller" source="results" target="controller" value="«use»" edge="1" parent="1" style="edgeStyle=none;html=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=9;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="controller-uses-database" source="controller" target="database" value="«use»" edge="1" parent="1" style="edgeStyle=none;html=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=9;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;exitX=1;exitY=0.25;entryX=0;entryY=0.82;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="controller-uses-prometheus" source="controller" target="prometheus" value="«use»" edge="1" parent="1" style="edgeStyle=none;html=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=9;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;exitX=0;exitY=0.27;entryX=1;entryY=0.50;">
+          <mxGeometry x="0.1" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="controller-uses-signal" source="controller" target="signal" value="«use»" edge="1" parent="1" style="edgeStyle=none;html=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=9;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;exitX=1;exitY=0.66;entryX=0;entryY=0.66;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="controller-uses-kubernetes" source="controller" target="kubernetes" value="«use»" edge="1" parent="1" style="edgeStyle=none;html=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=9;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="prometheus-uses-codecarbon" source="prometheus" target="codecarbon" value="«use»" edge="1" parent="1" style="edgeStyle=none;html=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=9;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.5;entryY=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="prometheus-uses-kubernetes" source="prometheus" target="kubernetes" value="«use»" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=9;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;exitX=1;exitY=0.90;entryX=0;entryY=0.5;">
+          <mxGeometry x="0.18" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="250" y="591" />
+              <mxPoint x="250" y="758" />
+            </Array>
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="grafana-uses-prometheus" source="grafana" target="prometheus" value="«use»" edge="1" parent="1" style="edgeStyle=none;html=0;dashed=1;dashPattern=5 4;endArrow=open;endFill=0;endSize=9;strokeColor=#222222;strokeWidth=1.5;fontColor=#222222;fontFamily=Arial;fontSize=14;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.5;entryY=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="picker-note" value="Finds wave arrivals&#10;at one station." vertex="1" parent="1" style="shape=note;size=12;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;fontColor=#222222;fontFamily=Arial;fontSize=13;align=left;spacingLeft=8;spacingRight=10;">
+          <mxGeometry x="24" y="94" width="204" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="picker-annotation" source="picker" target="picker-note" edge="1" parent="1" style="edgeStyle=none;dashed=1;startArrow=none;endArrow=none;strokeColor=#555555;exitX=0.5;exitY=0;entryX=0.5;entryY=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="backfill-note" value="Rechecks waveforms saved&#10;during eco mode." vertex="1" parent="1" style="shape=note;size=12;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;fontColor=#222222;fontFamily=Arial;fontSize=13;align=left;spacingLeft=8;spacingRight=10;">
+          <mxGeometry x="326" y="248" width="212" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="backfill-annotation" source="backfill" target="backfill-note" edge="1" parent="1" style="edgeStyle=none;dashed=1;startArrow=none;endArrow=none;strokeColor=#555555;exitX=1;exitY=0.68;entryX=0;entryY=0.65;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="associator-note" value="Matches P-wave picks&#10;from 3 or more stations&#10;within 10 seconds." vertex="1" parent="1" style="shape=note;size=12;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;fontColor=#222222;fontFamily=Arial;fontSize=13;align=left;spacingLeft=8;spacingRight=10;">
+          <mxGeometry x="588" y="250" width="184" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="associator-annotation" source="associator" target="associator-note" edge="1" parent="1" style="edgeStyle=none;dashed=1;startArrow=none;endArrow=none;strokeColor=#555555;exitX=0.28;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="prometheus-note" value="Scrapes service /metrics,&#10;cAdvisor (via Kubernetes),&#10;and host CodeCarbon." vertex="1" parent="1" style="shape=note;size=12;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;fontColor=#222222;fontFamily=Arial;fontSize=13;align=left;spacingLeft=8;spacingRight=10;">
+          <mxGeometry x="24" y="746" width="204" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="prometheus-annotation" source="prometheus" target="prometheus-note" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;dashed=1;startArrow=none;endArrow=none;strokeColor=#555555;exitX=0;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="10" y="570" />
+              <mxPoint x="10" y="777" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="controller-note" value="Chooses a picker profile.&#10;Schedules backfill for&#10;cleaner periods." vertex="1" parent="1" style="shape=note;size=12;html=0;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#222222;fontColor=#222222;fontFamily=Arial;fontSize=13;align=left;spacingLeft=8;spacingRight=10;">
+          <mxGeometry x="614" y="692" width="206" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="controller-annotation" source="controller" target="controller-note" edge="1" parent="1" style="edgeStyle=none;dashed=1;startArrow=none;endArrow=none;strokeColor=#555555;exitX=0.85;exitY=1;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
