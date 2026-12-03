@@ -1,0 +1,325 @@
+{
+  "title": "QuakeShift - AI Pipeline",
+  "uid": "quakeshift-ai-pipeline",
+  "schemaVersion": 39,
+  "refresh": "10s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Pick rate by phase and mode",
+      "description": "P and S wave picks produced per minute",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: picks/min"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (phase, profile) (rate(quakeshift_picks_total[5m])) * 60",
+          "legendFormat": "{{phase}} ({{profile}})"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Pick confidence quantiles",
+      "description": "Median (p50) and p90 picker confidence by profile",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.50, sum by (le, profile) (rate(quakeshift_pick_confidence_bucket[10m])))",
+          "legendFormat": "p50 ({{profile}})"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.90, sum by (le, profile) (rate(quakeshift_pick_confidence_bucket[10m])))",
+          "legendFormat": "p90 ({{profile}})"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Inference and queue latency (p95)",
+      "description": "Per-window picker queue wait and model inference time",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, stage, profile) (rate(quakeshift_pipeline_latency_seconds_bucket{stage=~\"inference|queue\"}[10m])))",
+          "legendFormat": "{{stage}} ({{profile}})"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Association and end-to-end latency (p95)",
+      "description": "First P arrival to live commit (60 s target) and after 3rd station",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 60 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, stage, profile) (rate(quakeshift_pipeline_latency_seconds_bucket{stage=~\"end_to_end|after_third_station\"}[10m])))",
+          "legendFormat": "{{stage}} ({{profile}})"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Kafka throughput",
+      "description": "Waveform windows ingested and Kafka topic message rate",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: msg/min"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (topic) (rate(kafka_topic_partition_current_offset{topic=~\"waveforms|picks\"}[5m])) * 60",
+          "legendFormat": "topic: {{topic}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(quakeshift_windows_ingested_total[5m])) * 60",
+          "legendFormat": "ingestor windows"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Kafka consumer lag",
+      "description": "Unprocessed messages by consumer group and topic",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 12 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (consumergroup, topic) (kafka_consumergroup_lag{topic=~\"waveforms|picks\"})",
+          "legendFormat": "{{consumergroup}} / {{topic}}"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Recall and precision (evaluator)",
+      "description": "Catalogue match scores published by results-api from measured replays",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": { "x": 0, "y": 24, "w": 12, "h": 8 },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 0.5 },
+              { "color": "green", "value": 0.9 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "quakeshift_eval_recall",
+          "legendFormat": "Recall: {{clip}} ({{profile}})"
+        },
+        {
+          "refId": "B",
+          "expr": "quakeshift_eval_precision",
+          "legendFormat": "Precision: {{clip}} ({{profile}})"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Backfill recovery and events saved",
+      "description": "Catalogue earthquakes recovered by backfill and live vs backfill events saved",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": { "x": 12, "y": 24, "w": 12, "h": 8 },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "quakeshift_eval_backfill_recovered",
+          "legendFormat": "Backfill recovered: {{clip}} ({{profile}})"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (source, profile) (quakeshift_events_total)",
+          "legendFormat": "Events saved: {{source}} ({{profile}})"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Confidence distribution buckets (last 30m)",
+      "description": "Cumulative pick counts across confidence histogram buckets",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": { "x": 0, "y": 32, "w": 12, "h": 7 },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (le) (increase(quakeshift_pick_confidence_bucket[30m]))",
+          "legendFormat": "confidence <= {{le}}"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Evaluator detection delay (median)",
+      "description": "Median origin-to-commit delay for matched live detections",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": { "x": 12, "y": 32, "w": 12, "h": 7 },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 30 },
+              { "color": "red", "value": 60 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "quakeshift_eval_detection_delay_seconds",
+          "legendFormat": "{{clip}} ({{profile}})"
+        }
+      ]
+    }
+  ]
+}

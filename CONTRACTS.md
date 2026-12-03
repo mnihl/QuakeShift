@@ -176,13 +176,16 @@ For the Tyrol replay, use `OE.SQTA,OE.MOTA,OE.WATA,OE.FETA` for `CORE_STATIONS`.
 
 ### Observability & Dashboard Conventions
 - **Prometheus pod discovery.** Each service pod includes the scrape annotations `prometheus.io/scrape: "true"`, `prometheus.io/port: "9100"`, and `prometheus.io/path: "/metrics"`.
-- **Grafana dashboards.** Keep Grafana dashboards under `k8s/monitoring/grafana/dashboards/` (currently `quakeshift.json`; split `ai-pipeline.json` and `system-energy.json` tracked in [CHECKLIST.md](CHECKLIST.md)).
+- **Grafana dashboards.** Keep Grafana dashboards under `k8s/monitoring/grafana/dashboards/` (`quakeshift.json`, `ai-pipeline.json`, and `system-energy.json`) and Prometheus alert rules in `k8s/monitoring/prometheus/alerts.yml`.
 
 ### Required Prometheus Metric Names
 - `quakeshift_pipeline_latency_seconds` (Histogram, labels `stage` and `profile`, with finite buckets at 1, 2, 5, 10, 15, 20, 30, 45, 60, 90, and 120 s). Use `stage="end_to_end"` for first P arrival to first live commit, and `stage="after_third_station"` for the diagnostic.
 - `quakeshift_picks_total` (Counter, labels: `station`, `phase`, `profile`, `source`)
+- `quakeshift_pick_confidence` (Histogram, labels: `phase`, `profile`)
 - `quakeshift_events_total` (Counter, labels: `profile`, `source`)
 - `quakeshift_active_profile` (Gauge, label: `profile` — `1` for active, `0` otherwise)
+- `quakeshift_picker_replicas` (Gauge, label: `profile`)
+- `quakeshift_profile_switches_total` (Counter, labels: `from_profile`, `to_profile`, `outcome`)
 - `quakeshift_carbon_intensity_gco2_kwh` (Gauge, label: `source`)
 - `quakeshift_host_energy_kwh_total` (Counter, exported by host-side CodeCarbon exporter)
 - `quakeshift_eval_recall` / `quakeshift_eval_precision` / `quakeshift_eval_detection_delay_seconds` (Gauges, labels: `profile` for the experiment mode and `clip` for the recording, served from evaluator results)

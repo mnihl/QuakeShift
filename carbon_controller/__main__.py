@@ -12,7 +12,7 @@ from urllib.request import urlopen
 import psycopg
 import uvicorn
 from fastapi import FastAPI, HTTPException, Response
-from prometheus_client import CONTENT_TYPE_LATEST, Gauge, generate_latest, start_http_server
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, generate_latest, start_http_server
 from psycopg.errors import UndefinedTable
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
@@ -28,6 +28,10 @@ from carbon_controller.policy import (
 
 RETENTION_DAYS = 7
 ACTIVE_PROFILE = Gauge("quakeshift_active_profile", "Active picker profile (1=active, 0=inactive).", ("profile",))
+PICKER_REPLICAS = Gauge("quakeshift_picker_replicas", "Current desired picker replicas.", ("profile",))
+PROFILE_SWITCHES = Counter(
+    "quakeshift_profile_switches_total", "Picker profile switch attempts by outcome.", ("from_profile", "to_profile", "outcome"),
+)
 app = FastAPI(title="QuakeShift Carbon Controller")
 
 
@@ -84,9 +88,11 @@ class Controller:
         self.eco_started_at: datetime | None = None
         self._set_profile_gauge(self.current_profile)
 
-    def _set_profile_gauge(self, active: str) -> None:
+    def _set_profile_gauge(self, active: str, replicas: int | None = None) -> None:
+        count = self.current_replicas if replicas is None else replicas
         for p in PROFILES:
             ACTIVE_PROFILE.labels(p).set(1.0 if p == active else 0.0)
+            PICKER_REPLICAS.labels(p).set(float(count if p == active else 0))
 
     def _connect(self):
         return psycopg.connect(self.dsn, autocommit=True, row_factory=dict_row, connect_timeout=3)
@@ -129,6 +135,7 @@ class Controller:
         self.k8s.scale_deployment(target_dep, replicas)
         if not self.k8s.wait_deployment_ready(target_dep, replicas, timeout_s=self.switch_timeout_s):
             self.k8s.scale_deployment(target_dep, 0)
+            PROFILE_SWITCHES.labels(from_profile, to_profile, "failed").inc()
             _log(from_profile, "switch_rollback", target=to_profile, replicas=replicas)
             return False
 
@@ -144,7 +151,8 @@ class Controller:
 
         with self.lock:
             self.current_profile, self.current_replicas, self.last_switch_at = to_profile, replicas, now
-        self._set_profile_gauge(to_profile)
+        self._set_profile_gauge(to_profile, replicas)
+        PROFILE_SWITCHES.labels(from_profile, to_profile, "succeeded").inc()
         self._record_profile_change(conn, from_profile, to_profile, intensity, lag, replicas, reason)
         _log(to_profile, reason, from_profile=from_profile, replicas=replicas, intensity=intensity, lag=lag)
         return True
@@ -248,6 +256,7 @@ class Controller:
                 self.k8s.scale_deployment(f"picker-{current_profile}", decision.replicas)
                 with self.lock:
                     self.current_replicas = decision.replicas
+                self._set_profile_gauge(current_profile, decision.replicas)
                 self._record_profile_change(conn, current_profile, current_profile, intensity, lag, decision.replicas, decision.reason)
                 _log(current_profile, decision.reason, replicas=decision.replicas, intensity=intensity, lag=lag)
 

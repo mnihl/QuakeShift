@@ -5,4 +5,6 @@ resources:
 configMapGenerator:
   - name: prometheus-config
     namespace: quakeshift
-    files: [prometheus.yml]
+    files:
+      - prometheus.yml
+      - alerts.yml

@@ -76,6 +76,7 @@ def handle_pick(connection, message):
         "source": source,
         "window_id": pick["window_id"],
         "action": result.action,
+        "reason": result.action,
     }
 
     if result.action == "inserted":

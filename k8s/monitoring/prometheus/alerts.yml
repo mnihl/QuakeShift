@@ -1,0 +1,33 @@
+groups:
+  - name: quakeshift
+    rules:
+      - alert: QuakeShiftGrowingKafkaLag
+        expr: >-
+          sum(kafka_consumergroup_lag{consumergroup="live-pickers",topic="waveforms"}) > 12
+          and deriv(sum(kafka_consumergroup_lag{consumergroup="live-pickers",topic="waveforms"})[2m:]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "QuakeShift live-pickers Kafka lag is growing"
+          description: "Unprocessed waveform lag exceeded 12 windows and continued rising for 1 minute."
+
+      - alert: QuakeShiftStaleStation
+        expr: >-
+          rate(quakeshift_windows_ingested_total[2m]) == 0
+          and on(clip) (sum by (clip) (rate(quakeshift_windows_ingested_total[2m])) > 0)
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Station {{ $labels.station }} stopped sending windows"
+          description: "No new waveform windows were ingested from {{ $labels.station }} for 2 minutes while {{ $labels.clip }} remained active."
+
+      - alert: QuakeShiftFailedProfileSwitch
+        expr: increase(quakeshift_profile_switches_total{outcome="failed"}[10m]) > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: "QuakeShift picker profile switch rolled back"
+          description: "A target picker deployment failed readiness and rolled back within the last 10 minutes."

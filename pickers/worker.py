@@ -23,6 +23,10 @@ PICKS_TOTAL = Counter(
     "quakeshift_picks_total", "Total seismic wave picks produced.",
     ("station", "phase", "profile", "source"),
 )
+PICK_CONFIDENCE = Histogram(
+    "quakeshift_pick_confidence", "Picker confidence score distribution.",
+    ("phase", "profile"), buckets=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
+)
 STAGE_LATENCY = Histogram(
     "quakeshift_pipeline_latency_seconds", "Pipeline latency seconds by stage and profile.",
     ("stage", "profile"), buckets=LATENCY_BUCKETS,
@@ -101,6 +105,7 @@ def process_window_message(
             raise RuntimeError(f"Kafka did not acknowledge {pending} pick message(s)")
         for pick in picks:
             PICKS_TOTAL.labels(pick["station"], pick["phase"], pick["profile"], pick["source"]).inc()
+            PICK_CONFIDENCE.labels(pick["phase"], pick["profile"]).observe(float(pick["probability"]))
 
     log_json(
         "backfill-job" if source == "backfill" else f"picker-{picker.profile}",
