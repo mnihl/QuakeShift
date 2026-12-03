@@ -122,9 +122,16 @@ if ($deploy) {
 }
 
 Step "Waiting for all services to be ready"
+# After a Docker restart, services crash until the cluster DNS is back, so wait for DNS and for every pod.
+Kube -n kube-system rollout status deployment/coredns --timeout=180s
 Kube -n $Ns rollout status statefulset/kafka --timeout=300s
 Kube -n $Ns rollout status statefulset/postgres --timeout=300s
 Kube -n $Ns wait --for=condition=available deployment --all --timeout=600s
+Wait-Until "all pods to be ready" 600 {
+  $pods = (kubectl --context $Ctx -n $Ns get pods -o json | Out-String | ConvertFrom-Json).items |
+    Where-Object { $_.status.phase -ne "Succeeded" }
+  $pods -and -not ($pods | Where-Object { -not $_.status.containerStatuses -or $_.status.containerStatuses.ready -contains $false })
+}
 Ok "All services are ready"
 
 # 6. Host energy exporter ------------------------------------------------
