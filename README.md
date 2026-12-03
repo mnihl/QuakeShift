@@ -12,6 +12,18 @@ The planned pipeline uses **CPU-only containers on local Kubernetes (`kind`)** a
 
 Pickers mark P- and S-wave arrival times per station; the associator combines picks across stations into deduplicated earthquake events. A carbon controller switches picker profiles, scales replicas under lag, boosts sensitivity for aftershocks, and schedules green back-fill Jobs.
 
+## Quick start
+
+Install Docker Desktop, kind, kubectl and Python 3.11, then run this from the repo folder:
+
+```powershell
+.\quakeshift.ps1
+```
+
+The first run creates the kind cluster, builds and loads the images, deploys every service and installs the host energy exporter. This takes a while because it downloads the models and recordings. Later runs start Docker if needed, wait for the services, and open the console at `http://localhost:8000` with Grafana at `http://localhost:3000`. Keep the window open while you use QuakeShift and press Ctrl+C to stop.
+
+After changing code, run `.\quakeshift.ps1 -Rebuild` to rebuild the images and redeploy. The sections below show the individual steps.
+
 ## Run the Umbertide replay locally
 
 Start Docker Desktop and run `kind create cluster --config kind-config.yaml` if the cluster is new. From the repo folder, deploy Kafka and leave the port-forward running.
