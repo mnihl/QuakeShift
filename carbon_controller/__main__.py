@@ -269,14 +269,29 @@ class Controller:
         with self.lock:
             now = datetime.now(timezone.utc)
             ov = self.override if (self.override and now < self.override.expires_at) else None
+            cooldown_remaining = 0
+            if self.last_switch_at is not None and self.thresholds.cooldown_seconds > 0:
+                elapsed = (now - self.last_switch_at).total_seconds()
+                cooldown_remaining = max(0, int(round(self.thresholds.cooldown_seconds - elapsed)))
+            band = None
+            if self.latest_intensity is not None:
+                if self.latest_intensity < self.thresholds.low_max_gco2_kwh:
+                    band = "low"
+                elif self.latest_intensity >= self.thresholds.high_min_gco2_kwh:
+                    band = "high"
+                else:
+                    band = "medium"
             return {
                 "profile": self.current_profile,
                 "replicas": self.current_replicas,
                 "override": {"profile": ov.profile, "expires_at": _iso_utc(ov.expires_at), "reason": ov.reason} if ov else None,
                 "aftershock_boost": self.aftershock_active,
                 "latest_intensity_gco2_kwh": self.latest_intensity,
+                "band": band,
                 "kafka_lag": self.latest_lag,
                 "pending_backfill_count": pending_backfill,
+                "cooldown_remaining_seconds": cooldown_remaining,
+                "eco_started_at": _iso_utc(self.eco_started_at),
                 "thresholds": {
                     "low_max_gco2_kwh": self.thresholds.low_max_gco2_kwh,
                     "high_min_gco2_kwh": self.thresholds.high_min_gco2_kwh,
@@ -343,6 +358,13 @@ def update_thresholds(body: ThresholdsRequest):
         controller.thresholds.cooldown_seconds = body.cooldown_seconds
     wake_event.set()
     _log(controller.current_profile, "thresholds_updated", low_max=body.low_max_gco2_kwh, high_min=body.high_min_gco2_kwh, cooldown_seconds=body.cooldown_seconds)
+    return controller.status_snapshot()
+
+
+@app.post("/reconcile")
+def trigger_reconcile():
+    wake_event.set()
+    _log(controller.current_profile, "reconcile_triggered")
     return controller.status_snapshot()
 
 

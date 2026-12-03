@@ -29,8 +29,18 @@ spec:
                   key: POSTGRES_DSN
             - name: CONTROLLER_URL
               value: http://carbon-controller.quakeshift.svc:8002
+            - name: CARBON_SIGNAL_URL
+              value: http://carbon-signal.quakeshift.svc:8001
+            - name: INGESTOR_URL
+              value: http://ingestor.quakeshift.svc:9100
             - name: PROMETHEUS_URL
               value: http://prometheus.quakeshift.svc:9090
+            - name: GRAFANA_URL
+              value: http://grafana.quakeshift.svc:3000
+            - name: GRAFANA_PUBLIC_URL
+              value: http://localhost:3000/d/quakeshift
+            - name: KAFKA_BOOTSTRAP
+              value: kafka.quakeshift.svc:9092
           ports:
             - name: http
               containerPort: 8000

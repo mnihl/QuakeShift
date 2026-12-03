@@ -29,6 +29,9 @@ def test_ingestor_probe_server():
             assert r.status == 200
         with urlopen(f"http://127.0.0.1:{port}/metrics") as r:
             assert "quakeshift_windows_ingested_total" in r.read().decode("utf-8")
+        with urlopen(f"http://127.0.0.1:{port}/status") as r:
+            status = json.loads(r.read().decode("utf-8"))
+            assert status["running"] is False and isinstance(status["available_clips"], list)
     finally:
         server.shutdown()
 

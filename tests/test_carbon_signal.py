@@ -74,3 +74,23 @@ def test_health_ready_metrics_and_k8s_manifest(monkeypatch):
     assert dep["spec"]["template"]["metadata"]["annotations"]["prometheus.io/scrape"] == "true"
     assert dep["spec"]["template"]["spec"]["containers"][0]["readinessProbe"]["httpGet"]["path"] == "/ready"
     assert svc["kind"] == "Service" and svc["spec"]["ports"][0]["port"] == 8001
+
+
+def test_scenario_demo_controls_pin_step_and_resume():
+    try:
+        pinned = signal.control_scenario(signal.ScenarioControlRequest(action="pin", intensity_gco2_kwh=360.0))
+        assert pinned["pinned_intensity_gco2_kwh"] == 360.0
+        assert signal.get_intensity()["intensity_gco2_kwh"] == 360.0
+        assert signal.get_intensity()["band"] == "high"
+
+        selected = signal.control_scenario(signal.ScenarioControlRequest(action="select", index=0))
+        assert selected["pinned_intensity_gco2_kwh"] is None
+        assert selected["current_index"] == 0
+
+        advanced = signal.control_scenario(signal.ScenarioControlRequest(action="next"))
+        assert advanced["current_index"] == 1
+
+        resumed = signal.control_scenario(signal.ScenarioControlRequest(action="resume"))
+        assert resumed["pinned_intensity_gco2_kwh"] is None
+    finally:
+        signal.control_scenario(signal.ScenarioControlRequest(action="resume"))

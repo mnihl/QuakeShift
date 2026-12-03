@@ -109,7 +109,17 @@ kubectl --context kind-quakeshift -n quakeshift port-forward svc/results-api 800
 
 After rebuilding and loading the image, run `kubectl --context kind-quakeshift -n quakeshift rollout restart deployment/results-api` so the service picks up the new build.
 
-Open `http://localhost:8000/` for the operator console (events, carbon savings report, mode overrides, and threshold controls), `http://localhost:8000/events` for saved detections, `http://localhost:8000/report/carbon` for the baseline comparison, or `http://localhost:8000/history/profiles` for mode changes. Use `/events/{id}` for an event's station picks. To see a sample event, run the associator check above.
+Open `http://localhost:8000/` for the operator console, served by `results-api`. It refreshes every 4 seconds and has five pages:
+
+- **Overview:** grid carbon intensity, active profile, detected earthquakes, the quiet-replay savings, the detection pipeline, the carbon timeline, and a demo panel to set the simulated grid or start a replay.
+- **Earthquakes:** saved events with their time to save against the 60-second target. Select one to see its P and S picks per station and a station map.
+- **Carbon & switching:** carbon intensity with band thresholds, the active profile and each switch with its reason, plus the green backfill queue.
+- **Results:** the measured replay comparison of carbon-aware, always-performance and always-eco runs from `/report/carbon`.
+- **Controls:** simulated grid signal, replays, profile override, and carbon thresholds and cooldown.
+
+The sidebar shows whether every service is reachable and links to Grafana (`GRAFANA_PUBLIC_URL`).
+
+For direct JSON endpoints, use `/events`, `/events/{id}`, `/backfills`, `/history/profiles`, `/system/status`, `/carbon/timeline`, `/geo`, or `/report/carbon`. To see a sample event without replaying waveforms, run the associator check above.
 
 ## Score a replay
 

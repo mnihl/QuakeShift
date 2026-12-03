@@ -140,3 +140,42 @@ def test_controller_proxy_against_stub_controller_url(monkeypatch):
     finally:
         server.shutdown()
     assert [r[:2] for r in received] == [("GET", "/status"), ("POST", "/override"), ("DELETE", "/override"), ("PUT", "/thresholds"), ("PUT", "/thresholds")]
+
+
+def test_geo_catalog_backfills_and_normalized_carbon_summary(monkeypatch):
+    geo = api.geo_catalog()
+    assert set(geo["regions"]) == {"IV", "OE"}
+    assert len(geo["stations"]) == 15
+    assert any(s["id"] == "IV.ATVO" and s["is_core"] for s in geo["stations"])
+    assert any(e["event_id"] == "20230309_0000266" for e in geo["reference_events"])
+
+    sample_backfills = [{"id": 1, "status": "scheduled", "events_added": 0, "events_updated": 0}]
+    monkeypatch.setattr(api, "fetch_rows", Mock(return_value=sample_backfills))
+    assert api.list_backfills() == sample_backfills
+
+    real_measurements = api.read_replay_results()
+    report = build_carbon_report([], [], real_measurements)
+    q = report["quiet_summary"]
+    assert q["modes"]["carbon_aware"]["picker_gco2e_per_station_hour"] > 0
+    assert q["modes"]["always_performance"]["picker_gco2e_per_station_hour"] > q["modes"]["carbon_aware"]["picker_gco2e_per_station_hour"]
+    assert q["savings_vs_always_performance"]["picker_emissions_pct"] > 60
+    assert all(row["host_gco2e_per_station_hour"] is not None for row in report["earthquake_summary"])
+
+
+def test_system_status_and_timeline_handle_unavailable_services(monkeypatch):
+    monkeypatch.setattr(api, "fetch_rows", Mock(side_effect=HTTPException(status_code=503, detail="DB down")))
+    monkeypatch.setattr(api, "_http_json", Mock(return_value=(False, 502, "offline")))
+    monkeypatch.setattr(api, "_tcp_reachable", Mock(return_value=False))
+    monkeypatch.setattr(api, "_prom_query", Mock(return_value=None))
+    monkeypatch.setattr(api, "_prom_query_range", Mock(return_value=None))
+
+    status = api.system_status()
+    assert status["services"]["results-api"]["reachable"] is True
+    assert status["services"]["postgres"]["reachable"] is False
+    assert status["services"]["carbon-controller"]["reachable"] is False
+    assert status["services"]["kafka"]["reachable"] is False
+
+    timeline = api.carbon_timeline(minutes=15)
+    assert timeline["availability"]["database"] is False
+    assert timeline["availability"]["prometheus"] is False
+    assert timeline["thresholds"]["low_max_gco2_kwh"] == 150.0

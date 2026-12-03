@@ -2,15 +2,18 @@
 
 import json
 import os
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Literal
 from urllib.error import URLError
 from urllib.request import urlopen
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Query, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Gauge, generate_latest, start_http_server
+from pydantic import BaseModel, Field
 
 DEFAULT_SCENARIO = Path(__file__).resolve().parent / "scenarios" / "default.json"
 ENERGY_CHARTS_URL = "https://api.energy-charts.info/signal?country={country}"
@@ -20,7 +23,16 @@ app = FastAPI(title="QuakeShift Carbon Signal")
 CARBON_INTENSITY = Gauge("quakeshift_carbon_intensity_gco2_kwh", "Grid carbon intensity in gCO2e/kWh.", ("source",))
 
 _START_MONO = time.monotonic()
+_STATE_LOCK = threading.Lock()
+_STEP_OFFSET = 0
+_PINNED_INTENSITY: float | None = None
 _FEED_CACHE: dict[str, tuple[float, list[tuple[int, float]]]] = {}
+
+
+class ScenarioControlRequest(BaseModel):
+    action: Literal["next", "prev", "select", "pin", "resume"]
+    index: int | None = None
+    intensity_gco2_kwh: float | None = Field(default=None, ge=0.0, le=2000.0)
 
 
 def _iso_utc(dt: datetime) -> str:
@@ -47,14 +59,26 @@ def load_scenario(path: str | Path | None = None) -> dict:
 def _scenario_cursor(scenario: dict, now: datetime | None, elapsed_s: float | None) -> tuple[datetime, float, int, str]:
     now = now or datetime.now(timezone.utc)
     step_s = float(os.environ.get("SCENARIO_STEP_SECONDS") or scenario.get("step_seconds", 60))
-    elapsed = (time.monotonic() - _START_MONO) if elapsed_s is None else elapsed_s
     zone = (os.environ.get("CARBON_ZONE") or scenario.get("zone", "AT")).strip().upper()
-    return now, step_s, int(max(0.0, elapsed) // step_s), zone
+    if elapsed_s is None:
+        elapsed = time.monotonic() - _START_MONO
+        with _STATE_LOCK:
+            offset = _STEP_OFFSET
+        base_idx = int(max(0.0, elapsed) // step_s) + offset
+    else:
+        base_idx = int(max(0.0, elapsed_s) // step_s)
+    return now, step_s, base_idx, zone
 
 
 def scenario_reading(scenario: dict, now: datetime | None = None, elapsed_s: float | None = None) -> dict:
     now, _, base_idx, zone = _scenario_cursor(scenario, now, elapsed_s)
     points = scenario["points"]
+    if elapsed_s is None:
+        with _STATE_LOCK:
+            pinned = _PINNED_INTENSITY
+        if pinned is not None:
+            current = round(float(pinned), 1)
+            return {"timestamp": _iso_utc(now), "intensity_gco2_kwh": current, "band": classify_band(current), "source": "scenario", "zone": zone}
     current = round(float(points[base_idx % len(points)]["intensity_gco2_kwh"]), 1)
     return {"timestamp": _iso_utc(now), "intensity_gco2_kwh": current, "band": classify_band(current), "source": "scenario", "zone": zone}
 
@@ -168,6 +192,77 @@ def get_forecast(hours: int = Query(default=24, ge=1, le=168)):
                 ],
             }
     return scenario_forecast(scenario, hours=hours, now=now)
+
+
+def _scenario_snapshot(scenario: dict, now: datetime | None = None) -> dict:
+    now, step_s, base_idx, zone = _scenario_cursor(scenario, now, None)
+    points = scenario["points"]
+    current = scenario_reading(scenario, now=now)
+    with _STATE_LOCK:
+        pinned = _PINNED_INTENSITY
+    return {
+        "source": os.environ.get("CARBON_SOURCE", "scenario").strip().lower(),
+        "zone": zone,
+        "step_seconds": step_s,
+        "current_index": base_idx % len(points),
+        "pinned_intensity_gco2_kwh": pinned,
+        "current": current,
+        "points": [
+            {
+                "index": idx,
+                "intensity_gco2_kwh": round(float(pt["intensity_gco2_kwh"]), 1),
+                "label": pt.get("label", f"step-{idx + 1}"),
+                "band": classify_band(float(pt["intensity_gco2_kwh"])),
+            }
+            for idx, pt in enumerate(points)
+        ],
+    }
+
+
+@app.get("/scenario")
+def get_scenario():
+    return _scenario_snapshot(load_scenario())
+
+
+@app.post("/scenario")
+def control_scenario(body: ScenarioControlRequest):
+    global _STEP_OFFSET, _PINNED_INTENSITY
+    scenario = load_scenario()
+    points = scenario["points"]
+    now = datetime.now(timezone.utc)
+    step_s = float(os.environ.get("SCENARIO_STEP_SECONDS") or scenario.get("step_seconds", 60))
+    raw_idx = int(max(0.0, time.monotonic() - _START_MONO) // step_s)
+
+    with _STATE_LOCK:
+        if body.action == "next":
+            _PINNED_INTENSITY = None
+            _STEP_OFFSET += 1
+        elif body.action == "prev":
+            _PINNED_INTENSITY = None
+            _STEP_OFFSET -= 1
+        elif body.action == "select":
+            if body.index is None:
+                raise HTTPException(status_code=422, detail="index is required for select")
+            _PINNED_INTENSITY = None
+            target = body.index % len(points)
+            _STEP_OFFSET = target - (raw_idx % len(points))
+        elif body.action == "pin":
+            if body.intensity_gco2_kwh is None:
+                raise HTTPException(status_code=422, detail="intensity_gco2_kwh is required for pin")
+            _PINNED_INTENSITY = round(float(body.intensity_gco2_kwh), 1)
+        elif body.action == "resume":
+            _PINNED_INTENSITY = None
+
+    snapshot = _scenario_snapshot(scenario, now=now)
+    CARBON_INTENSITY.labels(snapshot["current"]["source"]).set(snapshot["current"]["intensity_gco2_kwh"])
+    _log(
+        "scenario_control",
+        action=body.action,
+        intensity_gco2_kwh=snapshot["current"]["intensity_gco2_kwh"],
+        band=snapshot["current"]["band"],
+        pinned=snapshot["pinned_intensity_gco2_kwh"],
+    )
+    return snapshot
 
 
 if __name__ == "__main__":

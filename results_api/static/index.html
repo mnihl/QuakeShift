@@ -1,283 +1,869 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>QuakeShift Operator Console</title>
   <style>
-    :root { --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8; --green: #22c55e; --amber: #f59e0b; --red: #ef4444; }
+    :root {
+      --bg: #f4f6f9; --panel: #fff; --line: #e5e7eb; --soft: #f3f4f6;
+      --text: #111827; --muted: #6b7280; --accent: #2563eb;
+      --eco: #0d9488; --balanced: #2563eb; --performance: #7c3aed;
+      --low: #16a34a; --medium: #d97706; --high: #dc2626;
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); padding: 20px; line-height: 1.45; }
-    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
-    h1 { margin: 0; font-size: 1.4rem; }
-    h2 { margin: 0 0 12px; font-size: 1rem; color: var(--accent); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 16px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
-    .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 600; font-size: 0.85rem; text-transform: uppercase; }
-    .eco { background: #14532d; color: #86efac; }
-    .balanced { background: #78350f; color: #fde68a; }
-    .performance { background: #1e3a8a; color: #93c5fd; }
-    .kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 0.9rem; margin-bottom: 12px; }
-    .muted { color: var(--muted); font-size: 0.85rem; }
-    form { display: grid; gap: 8px; }
-    label { font-size: 0.82rem; color: var(--muted); display: grid; gap: 4px; }
-    input, select, button { padding: 7px 10px; border-radius: 6px; border: 1px solid var(--border); background: #0f172a; color: var(--text); font-size: 0.9rem; }
-    button { background: #0284c7; border-color: #0284c7; cursor: pointer; font-weight: 600; }
-    button.secondary { background: transparent; border-color: var(--border); }
-    button:hover { opacity: 0.9; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-    th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
-    th { color: var(--muted); font-weight: 600; }
-    tr.clickable { cursor: pointer; }
-    tr.clickable:hover { background: rgba(56, 189, 248, 0.08); }
-    #notice { margin-bottom: 12px; padding: 8px 12px; border-radius: 6px; display: none; font-size: 0.88rem; }
-    #notice.ok { display: block; background: #14532d; color: #bbf7d0; }
-    #notice.err { display: block; background: #7f1d1d; color: #fecaca; }
-    pre { background: #0f172a; padding: 10px; border-radius: 6px; overflow-x: auto; font-size: 0.8rem; }
+    body { margin: 0; font: 15px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: var(--text); background: var(--bg); }
+    button, input, select { font: inherit; }
+    .num { font-variant-numeric: tabular-nums; }
+    .muted { color: var(--muted); }
+
+    /* Layout */
+    .app { display: grid; grid-template-columns: 228px minmax(0, 1fr); min-height: 100vh; }
+    .sidebar { background: #0f172a; color: #cbd5e1; padding: 20px 14px; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; }
+    .brand { display: flex; align-items: center; gap: 10px; color: #fff; font-weight: 700; font-size: 18px; padding: 0 8px 24px; }
+    .brand-mark { width: 32px; height: 32px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; }
+    .nav a { display: flex; align-items: center; gap: 11px; padding: 9px 10px; margin-bottom: 2px; border-radius: 8px; color: #cbd5e1; text-decoration: none; font-weight: 500; }
+    .nav a:hover { background: #1e293b; color: #fff; }
+    .nav a.active { background: var(--accent); color: #fff; }
+    .nav svg { width: 18px; height: 18px; flex: none; }
+    .side-foot { margin-top: auto; border-top: 1px solid #1e293b; padding-top: 14px; font-size: 13px; }
+    .health-btn { width: 100%; display: flex; align-items: center; gap: 8px; background: none; border: 0; color: #e2e8f0; padding: 6px 8px; border-radius: 6px; cursor: pointer; text-align: left; }
+    .health-btn:hover { background: #1e293b; }
+    .health-list { list-style: none; margin: 6px 0 10px; padding: 0 8px; display: none; }
+    .health-list.open { display: block; }
+    .health-list li { display: flex; align-items: center; gap: 8px; padding: 2px 0; color: #94a3b8; }
+    .side-link { display: block; color: #93c5fd; text-decoration: none; padding: 6px 8px; }
+    .side-link:hover { text-decoration: underline; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; flex: none; display: inline-block; }
+    .dot.ok { background: #22c55e; } .dot.down { background: #ef4444; }
+
+    main { padding: 24px 32px 48px; }
+    .page-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+    .page-head h1 { margin: 0; font-size: 24px; }
+    .page-head p { margin: 2px 0 0; color: var(--muted); }
+    .updated { color: var(--muted); font-size: 13px; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .banner { display: none; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; }
+    .banner.show { display: block; }
+
+    .row { display: grid; gap: 16px; margin-bottom: 16px; }
+    .cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cols-main { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+    @media (max-width: 1100px) { .cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cols-main, .cols-2, .cols-3 { grid-template-columns: minmax(0, 1fr); } }
+
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; min-width: 0; }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .card-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+    .card-head a { color: var(--accent); text-decoration: none; font-size: 14px; }
+    .section-title { font-size: 18px; margin: 28px 0 4px; }
+    .section-sub { color: var(--muted); margin: 0 0 14px; }
+
+    .kpi-label { color: var(--muted); font-size: 13px; font-weight: 500; }
+    .kpi-value { font-size: 32px; font-weight: 700; line-height: 1.2; margin-top: 6px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+    .kpi-unit { font-size: 14px; font-weight: 500; color: var(--muted); }
+    .kpi-sub { color: var(--muted); font-size: 13px; margin-top: 6px; }
+    .kpi-good { color: var(--low); }
+
+    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 1px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--soft); color: #374151; white-space: nowrap; }
+    .chip.eco { background: #ccfbf1; color: #0f766e; } .chip.balanced { background: #dbeafe; color: #1d4ed8; } .chip.performance { background: #ede9fe; color: #6d28d9; }
+    .chip.low { background: #dcfce7; color: #15803d; } .chip.medium { background: #fef3c7; color: #b45309; } .chip.high { background: #fee2e2; color: #b91c1c; }
+    .chip.live { background: #dcfce7; color: #15803d; } .chip.backfill { background: #e0e7ff; color: #4338ca; }
+    .t-eco { color: var(--eco); } .t-balanced { color: var(--balanced); } .t-performance { color: var(--performance); }
+    .t-low { color: var(--low); } .t-medium { color: var(--medium); } .t-high { color: var(--high); }
+
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    tr:last-child td { border-bottom: 0; }
+    td.r, th.r { text-align: right; }
+    tr.click { cursor: pointer; }
+    tr.click:hover { background: #f9fafb; }
+    tr.selected, tr.selected:hover { background: #eff6ff; }
+    .empty { color: var(--muted); text-align: center; padding: 28px 12px; }
+
+    .btn { border: 1px solid #d1d5db; background: #fff; color: var(--text); padding: 7px 14px; border-radius: 8px; cursor: pointer; font-weight: 500; }
+    .btn:hover { background: #f9fafb; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.primary:hover { background: #1d4ed8; }
+    .btn.danger { color: #b91c1c; border-color: #fecaca; }
+    .btn:disabled { opacity: .5; cursor: default; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .grid-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .band-btn { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 10px; cursor: pointer; text-align: left; }
+    .band-btn strong { display: block; font-size: 15px; }
+    .band-btn span { font-size: 12px; color: var(--muted); }
+    .band-btn.low { border-left: 4px solid var(--low); } .band-btn.medium { border-left: 4px solid var(--medium); } .band-btn.high { border-left: 4px solid var(--high); }
+    .band-btn:hover { background: #f9fafb; }
+    .band-btn.on { outline: 2px solid var(--accent); }
+    .seg { display: inline-flex; background: var(--soft); border-radius: 8px; padding: 3px; gap: 2px; }
+    .seg button { border: 0; background: none; padding: 5px 12px; border-radius: 6px; cursor: pointer; color: var(--muted); font-weight: 500; }
+    .seg button.on { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+    label.field { display: block; font-size: 13px; color: var(--muted); font-weight: 500; }
+    label.field input, label.field select, select.input { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; color: var(--text); background: #fff; }
+    .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .stack > * + * { margin-top: 14px; }
+    .note { font-size: 13px; color: var(--muted); }
+    .status-line { font-size: 14px; padding: 10px 12px; background: var(--soft); border-radius: 8px; }
+
+    /* Pipeline */
+    .pipeline { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 28px; }
+    .stage { position: relative; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+    .stage + .stage::before { content: ""; position: absolute; left: -24px; top: 50%; width: 20px; height: 2px; background: #d1d5db; }
+    .stage + .stage::after { content: ""; position: absolute; left: -8px; top: calc(50% - 4px); border: 5px solid transparent; border-left-color: #d1d5db; }
+    .stage.flowing + .stage::before { background: var(--low); } .stage.flowing + .stage::after { border-left-color: var(--low); }
+    .stage-name { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+    .stage-val { font-size: 14px; color: var(--muted); margin-top: 2px; }
+    .stage.active-picker { border-color: var(--accent); box-shadow: 0 0 0 3px #dbeafe; }
+
+    /* Lists */
+    .list { list-style: none; margin: 0; padding: 0; }
+    .list li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+    .list li:last-child { border-bottom: 0; }
+    .list .time { color: var(--muted); width: 48px; flex: none; }
+    .nowrap { white-space: nowrap; }
+    .arrow { color: var(--muted); }
+
+    .bar { height: 8px; background: var(--soft); border-radius: 4px; overflow: hidden; width: 70px; flex: none; }
+    .bar > i { display: block; height: 100%; background: var(--low); border-radius: 4px; }
+    .lat { display: flex; align-items: center; gap: 10px; }
+
+    .chart { width: 100%; position: relative; }
+    .chart svg { display: block; width: 100%; }
+    .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-top: 10px; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+    .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .fact { background: var(--soft); border-radius: 8px; padding: 10px 12px; }
+    .fact b { display: block; font-size: 17px; }
+    .fact span { font-size: 12px; color: var(--muted); }
+    .sub-title { font-size: 14px; font-weight: 600; margin: 18px 0 8px; }
+
+    .big-stat { font-size: 40px; font-weight: 700; color: var(--low); line-height: 1.1; }
+    .counters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .counter { background: var(--soft); border-radius: 8px; padding: 10px 12px; }
+    .counter b { display: block; font-size: 22px; }
+    .counter span { font-size: 12px; color: var(--muted); }
+
+    .toast { position: fixed; right: 24px; bottom: 24px; max-width: 420px; background: #111827; color: #fff; padding: 12px 16px; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.2); opacity: 0; transform: translateY(8px); transition: .2s; pointer-events: none; z-index: 10; }
+    .toast.show { opacity: 1; transform: none; }
+    .toast.err { background: #991b1b; }
   </style>
 </head>
 <body>
-  <header>
-    <div>
-      <h1>QuakeShift Operator Console</h1>
-      <div class="muted">Carbon-aware seismic detection · live status, mode controls, and emissions report</div>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3-8 4 16 3-8h6"/></svg></span>
+      QuakeShift
     </div>
-    <button class="secondary" onclick="refreshAll()">Refresh</button>
-  </header>
+    <nav class="nav">
+      <a href="#overview" data-nav="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Overview</a>
+      <a href="#earthquakes" data-nav="earthquakes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h4l3-8 4 16 3-8h6"/></svg>Earthquakes</a>
+      <a href="#carbon" data-nav="carbon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/><path d="M2 21c0-3 1.9-5.4 5.1-6"/></svg>Carbon &amp; switching</a>
+      <a href="#results" data-nav="results"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="5" width="3" height="13"/></svg>Results</a>
+      <a href="#controls" data-nav="controls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Controls</a>
+    </nav>
+    <div class="side-foot">
+      <button class="health-btn" id="healthBtn" type="button"><span class="dot" id="healthDot"></span><span id="healthText">Checking services…</span></button>
+      <ul class="health-list" id="healthList"></ul>
+      <a class="side-link" id="grafanaLink" href="http://localhost:3000/d/quakeshift" target="_blank" rel="noopener">Open Grafana ↗</a>
+    </div>
+  </aside>
 
-  <div id="notice"></div>
+  <main>
+    <div class="banner" id="apiBanner"></div>
 
-  <div class="grid">
-    <section class="card">
-      <h2>Controller Status &amp; Mode Override</h2>
-      <div id="statusBox" class="kv"><span class="muted">Loading…</span></div>
-      <form id="overrideForm">
-        <div class="row">
-          <label style="flex:1">Profile
-            <select id="ovProfile"><option value="eco">eco</option><option value="balanced">balanced</option><option value="performance">performance</option></select>
-          </label>
-          <label style="width:110px">Minutes
-            <input id="ovMinutes" type="number" min="1" max="1440" value="30">
-          </label>
+    <!-- OVERVIEW -->
+    <section class="page" data-page="overview">
+      <div class="page-head">
+        <div><h1>Overview</h1><p>Carbon-aware earthquake detection, live.</p></div>
+        <div class="updated"><span class="dot" id="liveDot"></span><span class="updatedText"></span></div>
+      </div>
+      <div class="row cols-4">
+        <div class="card" id="kpiGrid"></div>
+        <div class="card" id="kpiProfile"></div>
+        <div class="card" id="kpiQuakes"></div>
+        <div class="card" id="kpiSavings"></div>
+      </div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-head"><h2>Detection pipeline</h2><span class="muted" id="flowText" style="font-size:14px"></span></div>
+        <div class="pipeline" id="pipeline"></div>
+      </div>
+      <div class="row cols-main">
+        <div class="card">
+          <div class="card-head"><h2>Grid carbon intensity &amp; active profile · last 30 min</h2><a href="#carbon">Details →</a></div>
+          <div class="chart" id="chartOverview"></div>
+          <div class="legend chart-legend"></div>
         </div>
-        <label>Reason <input id="ovReason" type="text" value="operator test"></label>
-        <div class="row">
-          <button type="submit">Apply Override</button>
-          <button type="button" class="secondary" onclick="clearOverride()">Clear Override</button>
+        <div class="card">
+          <div class="card-head"><h2>Live demo</h2><a href="#controls">All controls →</a></div>
+          <div class="stack">
+            <div>
+              <div class="note" style="margin-bottom:8px">Set the simulated grid</div>
+              <div class="grid-btns band-buttons"></div>
+            </div>
+            <div class="controller-state status-line"></div>
+            <div>
+              <div class="note" style="margin-bottom:8px">Replay a recorded earthquake</div>
+              <div style="display:flex;gap:8px"><select class="input clip-select" style="flex:1"></select><button class="btn primary" data-action="replay">Start</button></div>
+              <div class="note replay-status" style="margin-top:6px"></div>
+            </div>
+          </div>
         </div>
-      </form>
+      </div>
+      <div class="row cols-main">
+        <div class="card">
+          <div class="card-head"><h2>Latest earthquakes</h2><a href="#earthquakes">View all →</a></div>
+          <div id="eventsOverview"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Recent profile switches</h2><a href="#carbon">View all →</a></div>
+          <ul class="list" id="switchesOverview"></ul>
+        </div>
+      </div>
     </section>
 
-    <section class="card">
-      <h2>Carbon Thresholds</h2>
-      <form id="thresholdsForm">
-        <label>Low max (gCO₂/kWh → performance below) <input id="thLow" type="number" step="1" value="150"></label>
-        <label>High min (gCO₂/kWh → eco at or above) <input id="thHigh" type="number" step="1" value="300"></label>
-        <label>Cooldown (seconds) <input id="thCool" type="number" min="0" max="3600" value="180"></label>
-        <button type="submit">Update Thresholds</button>
-      </form>
-    </section>
-  </div>
-
-  <section class="card" style="margin-bottom:16px">
-    <h2>Replay Comparison</h2>
-    <div id="reportSummary" class="muted" style="margin-bottom:8px">Loading…</div>
-    <table>
-      <thead><tr><th>Recording</th><th>Mode</th><th>Recall</th><th>Precision</th><th>Latency p95 (s)</th><th>Host (kWh)</th><th>Cluster pods est. (kWh)</th><th>Picker est. (kWh)</th><th>Host (gCO₂e)</th><th>CPU cost est. (€)</th></tr></thead>
-      <tbody id="reportRows"></tbody>
-    </table>
-  </section>
-
-  <section class="card" style="margin-bottom:16px">
-    <h2>Quiet Tyrol Replay</h2>
-    <p class="muted">Picker estimates include backfill. Each run used the same recording and simulated grid.</p>
-    <table>
-      <thead><tr><th>Run</th><th>Mode</th><th>Picker dirty (gCO₂e)</th><th>Picker clean (gCO₂e)</th><th>Picker total (gCO₂e)</th><th>Host total (gCO₂e)</th><th>Backfill windows</th></tr></thead>
-      <tbody id="quietRows"></tbody>
-    </table>
-  </section>
-
-  <section class="card" style="margin-bottom:16px">
-    <h2>Smaller Earthquake Replays</h2>
-    <p class="muted">Times run from the first detected P wave to saving the event. The 60-second live target applies from magnitude 3.</p>
-    <table>
-      <thead><tr><th>Earthquake</th><th>Mode</th><th>Live detection</th><th>Backfill recovery</th></tr></thead>
-      <tbody id="recoveryRows"></tbody>
-    </table>
-  </section>
-
-  <div class="grid">
-    <section class="card">
-      <h2>Detected Earthquakes (click row for picks)</h2>
-      <table>
-        <thead><tr><th>ID</th><th>First Pick (UTC)</th><th>Stations</th><th>Profile</th><th>Source</th><th>Latency (s)</th></tr></thead>
-        <tbody id="eventsRows"></tbody>
-      </table>
-      <pre id="eventDetail" style="display:none"></pre>
+    <!-- EARTHQUAKES -->
+    <section class="page" data-page="earthquakes">
+      <div class="page-head">
+        <div><h1>Earthquakes</h1><p>Events saved when 3 or more stations pick a P wave within 10 s.</p></div>
+        <div class="updated"><span class="updatedText"></span></div>
+      </div>
+      <div class="row cols-2">
+        <div class="card">
+          <div class="card-head"><h2>Detected events</h2>
+            <div class="seg" id="eventFilter"><button class="on" data-filter="all">All</button><button data-filter="live">Live</button><button data-filter="backfill">Backfill</button></div>
+          </div>
+          <div id="eventsTable"></div>
+        </div>
+        <div class="card" id="eventDetail"></div>
+      </div>
     </section>
 
-    <section class="card">
-      <h2>Profile Switch History</h2>
-      <table>
-        <thead><tr><th>Time</th><th>Switch</th><th>gCO₂/kWh</th><th>Lag</th><th>Replicas</th><th>Reason</th></tr></thead>
-        <tbody id="historyRows"></tbody>
-      </table>
+    <!-- CARBON -->
+    <section class="page" data-page="carbon">
+      <div class="page-head">
+        <div><h1>Carbon &amp; switching</h1><p>Low carbon → Performance · Medium → Balanced · High → Eco.</p></div>
+        <div class="updated"><span class="updatedText"></span></div>
+      </div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-head"><h2>Grid carbon intensity &amp; active profile</h2>
+          <div class="seg" id="rangeSeg"><button data-mins="15">15 min</button><button class="on" data-mins="30">30 min</button><button data-mins="60">60 min</button></div>
+        </div>
+        <div class="chart" id="chartCarbon"></div>
+        <div class="legend chart-legend"></div>
+      </div>
+      <div class="row cols-2">
+        <div class="card">
+          <div class="card-head"><h2>Profile switches</h2></div>
+          <div id="switchesTable"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Green backfill</h2></div>
+          <p class="note" style="margin-top:-6px">Eco periods are rechecked with EQTransformer when the grid is cleaner, before Kafka's 7-day retention ends.</p>
+          <div id="backfillBody"></div>
+        </div>
+      </div>
     </section>
-  </div>
 
-  <script>
-    const $ = (id) => document.getElementById(id);
-    function notify(msg, isErr = false) {
-      const el = $("notice");
-      el.textContent = msg;
-      el.className = isErr ? "err" : "ok";
+    <!-- RESULTS -->
+    <section class="page" data-page="results">
+      <div class="page-head">
+        <div><h1>Results</h1><p>Measured replays on local Kubernetes under the same simulated grid.</p></div>
+      </div>
+      <div id="resultsBody"></div>
+    </section>
+
+    <!-- CONTROLS -->
+    <section class="page" data-page="controls">
+      <div class="page-head">
+        <div><h1>Controls</h1><p>Operator actions. Changes apply immediately.</p></div>
+        <div class="updated"><span class="updatedText"></span></div>
+      </div>
+      <div class="row cols-2">
+        <div class="card stack">
+          <div class="card-head" style="margin-bottom:0"><h2>Simulated grid signal</h2><span id="signalTag"></span></div>
+          <div class="grid-btns band-buttons"></div>
+          <div class="btn-row">
+            <button class="btn" data-action="signal-next">Next scenario step</button>
+            <button class="btn" data-action="signal-resume">Resume scenario</button>
+          </div>
+          <div class="controller-state status-line"></div>
+        </div>
+        <div class="card stack">
+          <div class="card-head" style="margin-bottom:0"><h2>Replay a recording</h2></div>
+          <div style="display:flex;gap:8px"><select class="input clip-select" style="flex:1"></select><button class="btn primary" data-action="replay">Start replay</button></div>
+          <div class="status-line replay-status"></div>
+          <p class="note" style="margin:0">Windows arrive at the original speed; the first ones need about 60 s of buffering.</p>
+        </div>
+      </div>
+      <div class="row cols-2">
+        <form class="card stack" id="overrideForm">
+          <div class="card-head" style="margin-bottom:0"><h2>Force a profile</h2><span id="overrideTag"></span></div>
+          <div class="seg" id="overrideSeg"><button type="button" data-profile="eco">Eco</button><button type="button" class="on" data-profile="balanced">Balanced</button><button type="button" data-profile="performance">Performance</button></div>
+          <div class="form-grid" style="grid-template-columns:120px 1fr;margin:0">
+            <label class="field">Minutes<input id="ovMinutes" type="number" min="1" max="240" value="15"></label>
+            <label class="field">Reason<input id="ovReason" type="text" placeholder="operator override"></label>
+          </div>
+          <div class="btn-row"><button class="btn primary" type="submit">Apply override</button><button class="btn danger" type="button" data-action="clear-override" id="clearOverrideBtn">Clear override</button></div>
+        </form>
+        <form class="card" id="thresholdsForm">
+          <div class="card-head"><h2>Switching rules</h2></div>
+          <div class="form-grid">
+            <label class="field">Low band below (g/kWh)<input id="thLow" type="number" min="0" step="1"></label>
+            <label class="field">High band from (g/kWh)<input id="thHigh" type="number" min="0" step="1"></label>
+            <label class="field">Cooldown (s)<input id="thCool" type="number" min="0" step="1"></label>
+          </div>
+          <p class="note" style="margin:0 0 14px">The cooldown is the minimum time between two carbon-driven switches.</p>
+          <button class="btn primary" type="submit">Save rules</button>
+        </form>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const PROFILES = {
+    eco: { label: "Eco", color: "#0d9488", model: "STA/LTA + PhaseNet on core stations" },
+    balanced: { label: "Balanced", color: "#2563eb", model: "PhaseNet on all stations" },
+    performance: { label: "Performance", color: "#7c3aed", model: "EQTransformer on all stations" },
+  };
+  const MODES = {
+    carbon_aware: "Carbon-aware", always_performance: "Always performance",
+    always_balanced: "Always balanced", always_eco: "Always eco",
+  };
+  const CLIPS = {
+    umbertide: "Umbertide M4.6 (Italy)", tyrol: "Tyrol M3.6 (Austria)", tyrol_quiet: "Quiet Tyrol",
+    tyrol_small: "Western Austria M3.1", pillersee_25: "Pillersee M2.0", cagli: "Cagli M2.7", visso: "Visso M3.1",
+  };
+  const SERVICES = [
+    ["ingestor", "Ingestor"], ["kafka", "Kafka"], ["picker", "Picker"], ["associator", "Associator"],
+    ["postgres", "PostgreSQL"], ["carbon-signal", "Carbon signal"], ["carbon-controller", "Carbon controller"],
+    ["prometheus", "Prometheus"], ["grafana", "Grafana"], ["results-api", "Results API"],
+  ];
+  const state = {
+    page: "overview", minutes: 30, eventFilter: "all", selectedId: null, detail: null,
+    overrideProfile: "balanced", thDirty: false, html: {}, lastReport: 0,
+  };
+
+  /* ---------- helpers ---------- */
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "");
+  const time = (iso, sec = false) => iso ? new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: sec ? "2-digit" : undefined, timeZone: "UTC" }) : "—";
+  const dateTime = (iso) => iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "UTC" }) + " UTC" : "—";
+  const pct = (v, d = 0) => (v == null ? "—" : `${Number(v).toFixed(d)}%`);
+  const sig = (v, n = 3) => (v == null ? "—" : Number(v).toPrecision(n).replace(/\.?0+$/, ""));
+  const profileChip = (p) => p ? `<span class="chip ${esc(p)}">${esc(PROFILES[p]?.label || p)}</span>` : "—";
+  const bandChip = (b) => b ? `<span class="chip ${esc(b)}">${esc(cap(b))} carbon</span>` : "";
+  function setHTML(el, html) {
+    if (typeof el === "string") el = $(el);
+    if (el && el.__html !== html) { el.innerHTML = html; el.__html = html; }
+  }
+  function setAll(selector, html) { document.querySelectorAll(selector).forEach((el) => setHTML(el, html)); }
+  function reason(r) {
+    r = String(r || "").toLowerCase();
+    if (r.includes("override")) return "Operator override";
+    if (r.includes("aftershock")) return "Aftershock boost";
+    if (r.includes("lag")) return "Kafka lag";
+    if (r.includes("carbon")) return "Carbon band";
+    return r || "Policy";
+  }
+  function refEvent(ev) {
+    if (!state.geo || !ev?.first_pick_time) return null;
+    const t = new Date(ev.first_pick_time).getTime();
+    let best = null, bestDiff = 10001;
+    for (const ref of state.geo.reference_events || []) {
+      const d = Math.abs(t - new Date(ref.origin_time_utc).getTime());
+      if (d < bestDiff) { best = ref; bestDiff = d; }
     }
-    async function api(url, opts = {}) {
-      const resp = await fetch(url, { headers: { "Content-Type": "application/json" }, ...opts });
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) throw new Error(data.detail || `${resp.status} ${resp.statusText}`);
-      return data;
-    }
+    return best;
+  }
+  const eventName = (ev) => { const r = refEvent(ev); return r ? `${r.label} · M${r.magnitude}` : `Event #${ev.id}`; };
+  function latencyCell(s) {
+    if (s == null) return "—";
+    const w = Math.min(100, (s / 60) * 100);
+    const color = s <= 60 ? "var(--low)" : "var(--high)";
+    return `<div class="lat"><span class="num" style="width:44px">${s.toFixed(1)} s</span><div class="bar"><i style="width:${w}%;background:${color}"></i></div></div>`;
+  }
+  let toastTimer;
+  function toast(msg, err = false) {
+    const t = $("toast");
+    t.textContent = msg; t.className = `toast show${err ? " err" : ""}`;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.className = "toast"), 4500);
+  }
+  async function api(url, opts = {}) {
+    const res = await fetch(url, { headers: { "Content-Type": "application/json" }, cache: "no-store", ...opts });
+    const text = await res.text();
+    let body = null; try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+    if (!res.ok) throw new Error((body && body.detail) || `${res.status} ${res.statusText}`);
+    return body;
+  }
+  const unavailable = (what, err) => `<div class="empty">${esc(what)} unavailable${err ? ` — ${esc(err)}` : ""}</div>`;
 
-    async function loadStatus() {
-      try {
-        const s = await api("/controller/status");
-        $("statusBox").innerHTML = `
-          <span>Active profile</span><span class="badge ${s.profile}">${s.profile}</span>
-          <span>Replicas</span><strong>${s.replicas}</strong>
-          <span>Grid intensity</span><strong>${s.latest_intensity_gco2_kwh ?? "—"} gCO₂/kWh</strong>
-          <span>Kafka lag</span><strong>${s.kafka_lag}</strong>
-          <span>Aftershock boost</span><strong>${s.aftershock_boost ? "ACTIVE" : "off"}</strong>
-          <span>Manual override</span><strong>${s.override ? `${s.override.profile} (until ${s.override.expires_at})` : "none"}</strong>
-          <span>Pending backfill</span><strong>${s.pending_backfill_count}</strong>`;
-        if (s.thresholds) {
-          $("thLow").value = s.thresholds.low_max_gco2_kwh;
-          $("thHigh").value = s.thresholds.high_min_gco2_kwh;
-          $("thCool").value = s.thresholds.cooldown_seconds;
-        }
-      } catch (err) {
-        $("statusBox").innerHTML = `<span class="muted">Controller unreachable: ${err.message}</span>`;
+  /* ---------- routing ---------- */
+  function route() {
+    const page = (location.hash || "#overview").slice(1);
+    state.page = document.querySelector(`[data-page="${page}"]`) ? page : "overview";
+    document.querySelectorAll(".page").forEach((p) => p.classList.toggle("active", p.dataset.page === state.page));
+    document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === state.page));
+    renderAll(true);
+  }
+
+  /* ---------- sidebar & KPIs ---------- */
+  function renderHealth() {
+    const s = state.system;
+    if (!s) { $("healthDot").className = "dot down"; $("healthText").textContent = "Results API unreachable"; return; }
+    const down = SERVICES.filter(([k]) => !s.services?.[k]?.reachable);
+    $("healthDot").className = `dot ${down.length ? "down" : "ok"}`;
+    $("healthText").textContent = down.length ? `${down.length} service${down.length > 1 ? "s" : ""} down` : "All services online";
+    setHTML("healthList", SERVICES.map(([k, label]) => {
+      const ok = s.services?.[k]?.reachable;
+      return `<li><span class="dot ${ok ? "ok" : "down"}"></span>${label}</li>`;
+    }).join(""));
+    if (s.grafana_url) $("grafanaLink").href = s.grafana_url;
+  }
+
+  function controllerLine(c) {
+    if (!c) return "Carbon controller unavailable";
+    const p = PROFILES[c.profile]?.label || c.profile;
+    if (c.override) return `<b>${p}</b> forced by operator until ${time(c.override.expires_at)} UTC`;
+    if (c.aftershock_boost) return `<b>${p}</b> · aftershock boost active (10 min after a quake)`;
+    const target = { low: "performance", medium: "balanced", high: "eco" }[c.band];
+    if (target && target !== c.profile && c.cooldown_remaining_seconds > 0) return `Switching to <b>${PROFILES[target].label}</b> in ${c.cooldown_remaining_seconds} s (cooldown)`;
+    if (target && target !== c.profile) return `Switching to <b>${PROFILES[target].label}</b>…`;
+    return `<b>${p}</b> matches the ${c.band || "current"} carbon band`;
+  }
+
+  function renderKPIs() {
+    const s = state.system;
+    const g = s?.grid, c = s?.controller;
+    setHTML("kpiGrid", g?.intensity_gco2_kwh != null
+      ? `<div class="kpi-label">Grid carbon intensity</div>
+         <div class="kpi-value num t-${esc(g.band)}">${Math.round(g.intensity_gco2_kwh)}<span class="kpi-unit">gCO₂/kWh</span></div>
+         <div class="kpi-sub">${bandChip(g.band)} ${g.source === "scenario" ? "Simulated" : "Live proxy"} · ${esc(g.zone || "")}${state.demo?.signal?.pinned_intensity_gco2_kwh != null ? " · held for demo" : ""}</div>`
+      : `<div class="kpi-label">Grid carbon intensity</div><div class="kpi-value muted">—</div><div class="kpi-sub">Carbon signal unavailable</div>`);
+    setHTML("kpiProfile", c
+      ? `<div class="kpi-label">Active profile</div>
+         <div class="kpi-value t-${esc(c.profile)}">${esc(PROFILES[c.profile]?.label || c.profile)}<span class="kpi-unit">× ${c.replicas} pod${c.replicas === 1 ? "" : "s"}</span></div>
+         <div class="kpi-sub">${esc(PROFILES[c.profile]?.model || "")}</div>`
+      : `<div class="kpi-label">Active profile</div><div class="kpi-value muted">—</div><div class="kpi-sub">Controller unavailable</div>`);
+    const evs = state.events;
+    const last = evs?.[0];
+    setHTML("kpiQuakes", evs
+      ? `<div class="kpi-label">Earthquakes detected</div>
+         <div class="kpi-value num">${evs.length}</div>
+         <div class="kpi-sub">${last ? `Latest: ${esc(eventName(last))}${last.pipeline_latency_s != null ? ` · saved in ${last.pipeline_latency_s.toFixed(1)} s` : ""}` : "None yet — start a replay"}</div>`
+      : `<div class="kpi-label">Earthquakes detected</div><div class="kpi-value muted">—</div><div class="kpi-sub">Database unavailable</div>`);
+    const sav = state.report?.quiet_summary?.savings_vs_always_performance;
+    setHTML("kpiSavings", sav?.picker_emissions_pct != null
+      ? `<div class="kpi-label">Picker emissions saved</div>
+         <div class="kpi-value num kpi-good">−${sav.picker_emissions_pct.toFixed(1)}%</div>
+         <div class="kpi-sub">Quiet monitoring vs always-performance · <a href="#results">Results</a></div>`
+      : `<div class="kpi-label">Picker emissions saved</div><div class="kpi-value muted">—</div><div class="kpi-sub">Report unavailable</div>`);
+    setAll(".controller-state", controllerLine(c));
+  }
+
+  function renderPipeline() {
+    const p = state.system?.pipeline;
+    if (!p) { setHTML("pipeline", unavailable("Pipeline status")); return; }
+    const st = p.stages || {};
+    const stage = (key, name, val, extra = "") => {
+      const s = st[key] || {};
+      return `<div class="stage ${s.flowing ? "flowing" : ""} ${extra}"><div class="stage-name"><span class="dot ${s.reachable ? "ok" : "down"}"></span>${name}</div><div class="stage-val">${val}</div></div>`;
+    };
+    const ing = st.ingestor || {};
+    setHTML("pipeline",
+      stage("ingestor", "Ingestor", ing.running ? `Replaying ${esc(CLIPS[ing.clip] || ing.clip)}` : `Idle · ${ing.windows_total ?? 0} windows sent`) +
+      stage("kafka", "Kafka", `Lag ${st.kafka?.lag ?? "—"} messages`) +
+      stage("picker", "Picker", `${profileChip(p.active_profile)} × ${p.replicas ?? 0}`, "active-picker") +
+      stage("associator", "Associator", `${st.associator?.pending_picks ?? 0} picks waiting`) +
+      stage("database", "PostgreSQL", `${st.database?.events_count ?? 0} earthquake${st.database?.events_count === 1 ? "" : "s"} saved`));
+    $("flowText").textContent = p.flowing ? "● Data flowing" : "Idle — waiting for waveforms";
+    $("flowText").style.color = p.flowing ? "var(--low)" : "";
+  }
+
+  /* ---------- carbon chart ---------- */
+  function renderChart(host, height) {
+    const d = state.timeline;
+    if (!host) return;
+    if (!d || !d.series?.length) { setHTML(host, unavailable("Carbon history", state.timelineError)); return; }
+    const W = Math.max(320, host.clientWidth), H = height;
+    const m = { l: 44, r: 92, t: 12, b: 46 };
+    const pts = d.series.map((p) => ({ t: +new Date(p.timestamp), v: p.intensity_gco2_kwh, p: p.profile }));
+    const fc = (d.forecast || []).map((p) => ({ t: +new Date(p.timestamp), v: p.intensity_gco2_kwh }));
+    const t0 = pts[0].t, tNow = pts[pts.length - 1].t, t1 = fc.length ? Math.min(fc[fc.length - 1].t, tNow + (tNow - t0) * 0.35) : tNow;
+    const vmax = Math.max(400, ...pts.map((p) => p.v), ...fc.map((p) => p.v)) * 1.08;
+    const x = (t) => m.l + ((t - t0) / (t1 - t0 || 1)) * (W - m.l - m.r);
+    const y = (v) => m.t + (1 - v / vmax) * (H - m.t - m.b);
+    const th = d.thresholds || {};
+    const base = H - m.b;
+    let svg = "";
+    // future area
+    if (t1 > tNow) svg += `<rect x="${x(tNow)}" y="${m.t}" width="${x(t1) - x(tNow)}" height="${base - m.t}" fill="#f3f4f6"/><text x="${x(tNow) + 6}" y="${m.t + 14}" font-size="11" fill="#6b7280">Forecast</text>`;
+    // y grid
+    for (let v = 0; v <= vmax; v += 100) svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="#f0f1f3"/><text x="${m.l - 8}" y="${y(v) + 4}" font-size="11" fill="#9ca3af" text-anchor="end">${v}</text>`;
+    // thresholds
+    if (th.high_min_gco2_kwh != null) svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(th.high_min_gco2_kwh)}" y2="${y(th.high_min_gco2_kwh)}" stroke="#dc2626" stroke-dasharray="5 4"/><text x="${W - m.r + 6}" y="${y(th.high_min_gco2_kwh) + 4}" font-size="11" fill="#dc2626">High ≥ ${th.high_min_gco2_kwh}</text>`;
+    if (th.low_max_gco2_kwh != null) svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(th.low_max_gco2_kwh)}" y2="${y(th.low_max_gco2_kwh)}" stroke="#16a34a" stroke-dasharray="5 4"/><text x="${W - m.r + 6}" y="${y(th.low_max_gco2_kwh) + 4}" font-size="11" fill="#16a34a">Low &lt; ${th.low_max_gco2_kwh}</text>`;
+    // profile ribbon
+    for (let i = 0; i < pts.length - 1; i++) {
+      const c = PROFILES[pts[i].p]?.color || "#d1d5db";
+      svg += `<rect x="${x(pts[i].t)}" y="${base + 6}" width="${Math.max(0.5, x(pts[i + 1].t) - x(pts[i].t) + 0.5)}" height="10" fill="${c}"><title>${esc(PROFILES[pts[i].p]?.label || "unknown")}</title></rect>`;
+    }
+    svg += `<text x="${m.l - 8}" y="${base + 15}" font-size="10" fill="#9ca3af" text-anchor="end">Profile</text>`;
+    // switches
+    for (const s of d.switches || []) {
+      const t = +new Date(s.changed_at);
+      if (t < t0 || t > tNow) continue;
+      const c = PROFILES[s.to_profile]?.color || "#6b7280";
+      svg += `<g><title>${time(s.changed_at, true)} UTC · ${esc(PROFILES[s.from_profile]?.label || s.from_profile || "start")} → ${esc(PROFILES[s.to_profile]?.label || s.to_profile)} · ${esc(reason(s.reason))}</title>
+        <line x1="${x(t)}" x2="${x(t)}" y1="${m.t}" y2="${base + 16}" stroke="${c}" stroke-width="1.5" stroke-dasharray="2 3"/>
+        <circle cx="${x(t)}" cy="${m.t + 4}" r="5" fill="${c}" stroke="#fff" stroke-width="1.5"/></g>`;
+    }
+    // lines
+    svg += `<path d="${pts.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join("")}" fill="none" stroke="#111827" stroke-width="2.2" stroke-linejoin="round"/>`;
+    if (fc.length) {
+      const f = [pts[pts.length - 1], ...fc.filter((p) => p.t <= t1)];
+      svg += `<path d="${f.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join("")}" fill="none" stroke="#9ca3af" stroke-width="2" stroke-dasharray="4 4"/>`;
+    }
+    const last = pts[pts.length - 1];
+    svg += `<circle cx="${x(last.t)}" cy="${y(last.v)}" r="5" fill="#111827"/>`;
+    // x ticks
+    for (let i = 0; i <= 4; i++) {
+      const t = t0 + ((t1 - t0) * i) / 4;
+      svg += `<text x="${x(t)}" y="${H - 6}" font-size="11" fill="#9ca3af" text-anchor="middle">${time(new Date(t).toISOString())}</text>`;
+    }
+    setHTML(host, `<svg viewBox="0 0 ${W} ${H}" height="${H}" font-family="Segoe UI, system-ui, sans-serif">${svg}</svg>`);
+  }
+  function renderChartLegend() {
+    setAll(".chart-legend",
+      Object.values(PROFILES).map((p) => `<span><i style="background:${p.color}"></i>${p.label}</span>`).join("") +
+      `<span><i style="background:#111827;height:3px"></i>Grid intensity (UTC)</span><span>● Profile switch (hover for reason)</span>`);
+  }
+
+  /* ---------- lists ---------- */
+  function switchesSorted() { return [...(state.timeline?.switches || [])].reverse(); }
+  function renderSwitches() {
+    if (!state.timeline) { setHTML("switchesOverview", `<li>${unavailable("Switch history", state.timelineError)}</li>`); setHTML("switchesTable", unavailable("Switch history", state.timelineError)); return; }
+    const sw = switchesSorted();
+    setHTML("switchesOverview", sw.length ? sw.slice(0, 6).map((s) =>
+      `<li><span class="time num">${time(s.changed_at)}</span>${profileChip(s.from_profile)}<span class="arrow">→</span>${profileChip(s.to_profile)}<span class="muted nowrap" style="margin-left:auto;font-size:13px">${esc(reason(s.reason))}</span></li>`).join("")
+      : `<li class="muted">No switches yet</li>`);
+    setHTML("switchesTable", sw.length ? `<table><thead><tr><th>Time (UTC)</th><th>Change</th><th>Reason</th><th class="r">Grid g/kWh</th><th class="r">Lag</th></tr></thead><tbody>${
+      sw.slice(0, 15).map((s) => `<tr><td class="num">${time(s.changed_at, true)}</td><td class="nowrap">${profileChip(s.from_profile)} <span class="arrow">→</span> ${profileChip(s.to_profile)}</td><td class="nowrap">${esc(reason(s.reason))}</td><td class="r num">${s.carbon_intensity != null ? Math.round(s.carbon_intensity) : "—"}</td><td class="r num">${s.kafka_lag ?? "—"}</td></tr>`).join("")
+    }</tbody></table>` : `<div class="empty">No switches yet</div>`);
+  }
+
+  function eventRows(list, compact) {
+    return list.map((e) => `<tr class="click ${e.id === state.selectedId && !compact ? "selected" : ""}" data-event="${e.id}">
+      <td><b>${esc(eventName(e))}</b><div class="muted" style="font-size:12px">${dateTime(e.first_pick_time)}</div></td>
+      <td class="r num">${e.station_count}</td>
+      <td>${profileChip(e.detected_by_profile)}</td>
+      <td><span class="chip ${e.source === "backfill" ? "backfill" : "live"}">${e.source === "backfill" ? "Backfill" : "Live"}</span>${e.updated_by === "backfill" && e.source !== "backfill" ? ` <span class="muted" style="font-size:12px">+ backfill</span>` : ""}</td>
+      <td style="min-width:150px">${e.source === "backfill" ? `<span class="muted">not live</span>` : latencyCell(e.pipeline_latency_s)}</td></tr>`).join("");
+  }
+  const eventsHead = `<thead><tr><th>Earthquake</th><th class="r">Stations</th><th>Detected by</th><th>Source</th><th>Time to save (target 60 s)</th></tr></thead>`;
+  function renderEvents() {
+    if (!state.events) { setHTML("eventsOverview", unavailable("Earthquakes", state.eventsError)); setHTML("eventsTable", unavailable("Earthquakes", state.eventsError)); return; }
+    const all = state.events;
+    setHTML("eventsOverview", all.length ? `<table>${eventsHead}<tbody>${eventRows(all.slice(0, 5), true)}</tbody></table>` : `<div class="empty">No earthquakes yet. Start a replay to see one appear.</div>`);
+    const list = all.filter((e) => state.eventFilter === "all" || e.source === state.eventFilter);
+    setHTML("eventsTable", list.length ? `<table>${eventsHead}<tbody>${eventRows(list, false)}</tbody></table>` : `<div class="empty">No events in this view</div>`);
+  }
+
+  /* ---------- event detail ---------- */
+  function renderDetail() {
+    const d = state.detail;
+    if (!d) { setHTML("eventDetail", `<div class="empty" style="padding:80px 12px">Select an earthquake to see its station picks and map.</div>`); return; }
+    const ref = refEvent(d);
+    const picks = d.picks || [];
+    const head = `<div class="card-head"><h2>${esc(eventName(d))}</h2>${ref ? `<span class="muted" style="font-size:13px">${esc(ref.catalog)} ${esc(ref.event_id)}</span>` : `<span class="chip">Not in reference catalogue</span>`}</div>
+      <div class="facts">
+        <div class="fact"><b>${d.station_count}</b><span>stations</span></div>
+        <div class="fact"><b class="t-${esc(d.detected_by_profile)}">${esc(PROFILES[d.detected_by_profile]?.label || d.detected_by_profile)}</b><span>detected by</span></div>
+        <div class="fact"><b>${d.source === "backfill" ? "Backfill" : "Live"}</b><span>source${d.updated_by === "backfill" && d.source !== "backfill" ? " · enriched by backfill" : ""}</span></div>
+        <div class="fact"><b class="${d.pipeline_latency_s != null && d.pipeline_latency_s <= 60 ? "t-low" : ""}">${d.pipeline_latency_s != null ? d.pipeline_latency_s.toFixed(1) + " s" : "—"}</b><span>time to save · target 60 s</span></div>
+      </div>`;
+    setHTML("eventDetail", head + `<div class="sub-title">Wave arrivals per station</div>${pickChart(picks)}<div class="sub-title">Station map</div>${mapChart(d, ref)}`);
+  }
+
+  function pickChart(picks) {
+    if (!picks.length) return `<div class="empty">No picks stored</div>`;
+    const byStation = {};
+    for (const p of picks) (byStation[p.station] ||= []).push({ ...p, t: +new Date(p.pick_time) });
+    const rows = Object.entries(byStation).map(([s, ps]) => ({ s, ps, first: Math.min(...ps.map((p) => p.t)) })).sort((a, b) => a.first - b.first);
+    const t0 = Math.min(...rows.map((r) => r.first)), t1 = Math.max(...picks.map((p) => +new Date(p.pick_time)));
+    const span = Math.max(5, (t1 - t0) / 1000) * 1.05;
+    const W = 560, rowH = 26, H = rows.length * rowH + 34, l = 80, r = 16;
+    const x = (t) => l + ((t - t0) / 1000 / span) * (W - l - r);
+    let svg = "";
+    for (let i = 0; i <= 4; i++) { const s = (span * i) / 4; const xx = l + (s / span) * (W - l - r); svg += `<line x1="${xx}" x2="${xx}" y1="4" y2="${H - 24}" stroke="#f0f1f3"/><text x="${xx}" y="${H - 8}" font-size="11" fill="#9ca3af" text-anchor="middle">+${s.toFixed(0)} s</text>`; }
+    rows.forEach((row, i) => {
+      const yy = 14 + i * rowH;
+      svg += `<text x="${l - 10}" y="${yy + 4}" font-size="12" fill="#374151" text-anchor="end">${esc(row.s)}</text><line x1="${l}" x2="${W - r}" y1="${yy}" y2="${yy}" stroke="#e5e7eb"/>`;
+      for (const p of row.ps) {
+        const isP = p.phase === "P";
+        const title = `${p.phase} wave · ${time(p.pick_time, true)} · ${Math.round((p.probability || 0) * 100)}% · ${p.profile} (${p.source})`;
+        svg += isP
+          ? `<rect x="${x(p.t) - 5}" y="${yy - 5}" width="10" height="10" transform="rotate(45 ${x(p.t)} ${yy})" fill="#2563eb"><title>${esc(title)}</title></rect>`
+          : `<circle cx="${x(p.t)}" cy="${yy}" r="5" fill="#d97706"><title>${esc(title)}</title></circle>`;
       }
-    }
-
-    async function loadReport() {
-      const r = await api("/report/carbon");
-      const sav = r.savings_vs_always_performance;
-      const value = (n, decimals = 2) => n == null ? "—" : n.toFixed(decimals);
-      const percent = (n) => n == null ? "—" : `${value(n * 100, 0)}%`;
-      const modes = {carbon_aware: "Carbon-aware", always_performance: "Always performance", always_eco: "Always eco"};
-      const difference = sav.emissions_gco2e;
-      $("reportSummary").textContent = difference == null
-        ? "Host energy uses CodeCarbon. Emissions use the simulated grid intensity."
-        : `Estimated host emissions were ${value(Math.abs(difference))} gCO₂e ${difference < 0 ? "higher" : "lower"} than always-performance on matched recordings.`;
-      $("reportRows").innerHTML = ["umbertide", "tyrol"].flatMap((clip) =>
-        Object.entries(modes)
-          .map(([mode, label]) => {
-            const row = r.experiments.find((item) => item.clip === clip && item.mode === mode);
-            const cells = row ? `<td>${percent(row.recall)}</td><td>${percent(row.precision)}</td>
-              <td>${value(row.pipeline_latency_s.p95)}</td><td>${value(row.host_energy_kwh, 5)}</td>
-              <td>${value(row.estimated_cluster_energy_kwh, 5)}</td>
-              <td>${value(row.estimated_picker_energy_kwh, 5)}</td><td>${value(row.host_emissions_gco2e, 3)}</td>
-              <td>${value(row.estimated_cost_eur, 6)}</td>` : '<td colspan="8" class="muted">Awaiting results</td>';
-            return `<tr><td>${clip}</td><td>${label}</td>${cells}</tr>`;
-          })
-      ).join("");
-      $("quietRows").innerHTML = r.quiet_experiments.map((row) => {
-        const phase = row.picker_emissions_by_phase_gco2e ?? {};
-        return `<tr><td>${row.repeat}</td><td>${modes[row.mode]}</td>
-          <td>${value(phase.dirty, 5)}</td><td>${value(phase.clean, 5)}</td>
-          <td>${value(row.estimated_picker_emissions_gco2e, 5)}</td>
-          <td>${value(row.host_emissions_gco2e, 3)}</td><td>${row.backfill?.windows ?? "—"}</td></tr>`;
-      }).join("") || '<tr><td colspan="7" class="muted">Awaiting results</td></tr>';
-      const earthquakes = {
-        tyrol_small: "Western Austria · M3.1",
-        pillersee_25: "Pillersee · M2.0",
-        cagli: "Cagli · M2.7",
-      };
-      $("recoveryRows").innerHTML = (r.recovery_experiments ?? []).map((row) => {
-        const live = row.live_timings?.[0];
-        const recovered = row.backfill_timings?.[0];
-        let liveResult = row.live_recall ? "Found" : "Missed";
-        if (live) liveResult = `${value(live.pipeline_latency_s)} s (${live.profile})`;
-        let backfillResult = row.backfill ? "No additional match" : "—";
-        if (recovered) backfillResult = `Found after ${value(recovered.first_pick_to_save_s)} s`;
-        const mode = row.mode === "always_balanced" ? "Always balanced" : (modes[row.mode] ?? row.mode);
-        return `<tr><td>${earthquakes[row.clip] ?? row.clip}</td><td>${mode}</td>
-          <td>${liveResult}</td><td>${backfillResult}</td></tr>`;
-      }).join("") || '<tr><td colspan="4" class="muted">Awaiting results</td></tr>';
-    }
-
-    async function loadEvents() {
-      const events = await api("/events");
-      $("eventsRows").innerHTML = events.length ? events.map((e) => `
-        <tr class="clickable" onclick="loadEventDetail(${e.id})">
-          <td>${e.id}</td><td>${e.first_pick_time}</td><td>${e.station_count}</td>
-          <td><span class="badge ${e.detected_by_profile}">${e.detected_by_profile}</span></td>
-          <td>${e.source}</td><td>${e.pipeline_latency_s != null ? e.pipeline_latency_s.toFixed(2) : "—"}</td>
-        </tr>`).join("") : `<tr><td colspan="6" class="muted">No events recorded yet.</td></tr>`;
-    }
-
-    async function loadEventDetail(id) {
-      const d = await api(`/events/${id}`);
-      $("eventDetail").style.display = "block";
-      $("eventDetail").textContent = JSON.stringify(d, null, 2);
-    }
-
-    async function loadHistory() {
-      const rows = await api("/history/profiles");
-      $("historyRows").innerHTML = rows.length ? rows.map((h) => `
-        <tr>
-          <td>${h.changed_at}</td><td>${h.from_profile || "—"} → ${h.to_profile}</td>
-          <td>${h.carbon_intensity}</td><td>${h.kafka_lag}</td><td>${h.replicas}</td><td>${h.reason}</td>
-        </tr>`).join("") : `<tr><td colspan="6" class="muted">No profile switches recorded yet.</td></tr>`;
-    }
-
-    $("overrideForm").addEventListener("submit", async (ev) => {
-      ev.preventDefault();
-      try {
-        await api("/controller/override", {
-          method: "POST",
-          body: JSON.stringify({
-            profile: $("ovProfile").value,
-            duration_minutes: Number($("ovMinutes").value),
-            reason: $("ovReason").value,
-          }),
-        });
-        notify("Override applied.");
-        await loadStatus();
-      } catch (err) { notify(err.message, true); }
     });
+    return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" font-family="Segoe UI, system-ui, sans-serif">${svg}</svg></div>
+      <div class="legend"><span><i style="background:#2563eb;transform:rotate(45deg);width:9px;height:9px"></i>P wave</span><span><i style="background:#d97706;border-radius:50%"></i>S wave</span><span>Seconds after the first P arrival</span></div>`;
+  }
 
-    async function clearOverride() {
-      try {
-        await api("/controller/override", { method: "DELETE" });
-        notify("Override cleared.");
-        await loadStatus();
-      } catch (err) { notify(err.message, true); }
+  function mapChart(ev, ref) {
+    const geo = state.geo;
+    if (!geo) return unavailable("Station map");
+    const net = (ev.stations?.[0] || "").split(".")[0];
+    const region = geo.regions?.[net];
+    if (!region) return `<div class="empty">No coordinates for this network</div>`;
+    const stations = geo.stations.filter((s) => s.network === net);
+    const lats = stations.map((s) => s.latitude).concat(ref ? [ref.latitude] : []);
+    const lons = stations.map((s) => s.longitude).concat(ref ? [ref.longitude] : []);
+    const padDeg = 0.08;
+    const b = { lat_min: Math.min(...lats) - padDeg, lat_max: Math.max(...lats) + padDeg, lon_min: Math.min(...lons) - padDeg, lon_max: Math.max(...lons) + padDeg };
+    const W = 560, H = 300, pad = 24;
+    const kx = Math.cos(((b.lat_min + b.lat_max) / 2) * Math.PI / 180);
+    const sx = (W - 2 * pad) / ((b.lon_max - b.lon_min) * kx), sy = (H - 2 * pad) / (b.lat_max - b.lat_min), s = Math.min(sx, sy);
+    const ox = (W - (b.lon_max - b.lon_min) * kx * s) / 2, oy = (H - (b.lat_max - b.lat_min) * s) / 2;
+    const px = (lon) => ox + (lon - b.lon_min) * kx * s, py = (lat) => H - oy - (lat - b.lat_min) * s;
+    const used = new Set(ev.stations || []);
+    let svg = `<rect width="${W}" height="${H}" rx="8" fill="#f8fafc"/>`;
+    for (const st of stations) {
+      const on = used.has(st.id), X = px(st.longitude), Y = py(st.latitude);
+      svg += `<g><title>${esc(st.id)} · ${esc(st.site_name || "")}${on ? " · used in this event" : ""}</title><path d="M${X},${Y - 7} L${X + 6},${Y + 5} L${X - 6},${Y + 5} Z" fill="${on ? "#2563eb" : "#fff"}" stroke="${on ? "#1d4ed8" : "#9ca3af"}" stroke-width="1.5"/>
+        <text x="${X + 9}" y="${Y + 4}" font-size="11" fill="${on ? "#111827" : "#9ca3af"}">${esc(st.station)}</text></g>`;
     }
+    if (ref) {
+      const X = px(ref.longitude), Y = py(ref.latitude);
+      svg += `<g><title>Epicentre · ${esc(ref.label)} M${ref.magnitude} · depth ${ref.depth_km} km</title><circle cx="${X}" cy="${Y}" r="16" fill="#dc2626" opacity=".12"/><circle cx="${X}" cy="${Y}" r="6" fill="#dc2626" stroke="#fff" stroke-width="2"/></g>`;
+    }
+    return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" font-family="Segoe UI, system-ui, sans-serif">${svg}</svg></div>
+      <div class="legend"><span><i style="background:#2563eb"></i>Station used</span><span><i style="background:#fff;border:1px solid #9ca3af"></i>Other station</span>${ref ? `<span><i style="background:#dc2626;border-radius:50%"></i>Catalogue epicentre</span>` : ""}<span>${esc(region.name)}</span></div>`;
+  }
 
-    $("thresholdsForm").addEventListener("submit", async (ev) => {
-      ev.preventDefault();
-      try {
-        await api("/controller/thresholds", {
-          method: "PUT",
-          body: JSON.stringify({
-            low_max_gco2_kwh: Number($("thLow").value),
-            high_min_gco2_kwh: Number($("thHigh").value),
-            cooldown_seconds: Number($("thCool").value),
-          }),
-        });
-        notify("Thresholds updated.");
-        await loadStatus();
-      } catch (err) { notify(err.message, true); }
+  /* ---------- backfill ---------- */
+  function renderBackfill() {
+    const b = state.backfills;
+    if (!b) { setHTML("backfillBody", unavailable("Backfill queue", state.backfillsError)); return; }
+    const count = (st) => b.filter((p) => p.status === st).length;
+    const added = b.reduce((a, p) => a + (p.events_added || 0), 0), updated = b.reduce((a, p) => a + (p.events_updated || 0), 0);
+    const statusChip = { pending: "medium", scheduled: "balanced", running: "performance", done: "low" };
+    setHTML("backfillBody", `<div class="counters">
+        <div class="counter"><b>${count("pending") + count("scheduled")}</b><span>Waiting for clean grid</span></div>
+        <div class="counter"><b>${count("running")}</b><span>Running</span></div>
+        <div class="counter"><b>${count("done")}</b><span>Done</span></div>
+        <div class="counter"><b>${added} / ${updated}</b><span>Events added / updated</span></div>
+      </div>${b.length ? `<table><thead><tr><th>Eco period (UTC)</th><th>Status</th><th>Clean slot</th><th class="r">Added</th><th class="r">Updated</th></tr></thead><tbody>${
+        b.slice(0, 10).map((p) => `<tr><td class="num">${time(p.period_start, true)} – ${time(p.period_end, true)}</td><td><span class="chip ${statusChip[p.status] || ""}">${esc(cap(p.status))}</span></td><td class="num">${p.scheduled_for ? time(p.scheduled_for) : "—"}</td><td class="r num">${p.events_added ?? 0}</td><td class="r num">${p.events_updated ?? 0}</td></tr>`).join("")
+      }</tbody></table>` : `<div class="empty">No eco periods to recheck yet</div>`}`);
+  }
+
+  /* ---------- results ---------- */
+  function renderResults() {
+    const r = state.report;
+    if (!r) { setHTML("resultsBody", unavailable("Carbon report", state.reportError)); return; }
+    const qs = r.quiet_summary || {}, sav = qs.savings_vs_always_performance || {}, modes = qs.modes || {};
+    const ca = modes.carbon_aware, perf = modes.always_performance;
+    let html = "";
+    if (ca && perf) {
+      const order = [["always_performance", perf], ["carbon_aware", ca], ...(modes.always_eco ? [["always_eco", modes.always_eco]] : [])];
+      const max = Math.max(...order.map(([, m]) => m.picker_gco2e_per_station_hour || 0));
+      const bars = order.map(([k, m]) => {
+        const dirty = m.dirty_picker_gco2e_per_station_hour || 0, clean = m.clean_picker_gco2e_per_station_hour || 0;
+        return `<tr><td style="width:180px"><b>${MODES[k]}</b><div class="muted" style="font-size:12px">${m.runs} runs · ${m.station_count} stations</div></td>
+          <td><div style="display:flex;height:26px;border-radius:6px;overflow:hidden;background:var(--soft)">
+            <div title="While grid was dirty: ${sig(dirty)} g" style="width:${(dirty / max) * 100}%;background:#ef4444"></div>
+            <div title="While grid was clean: ${sig(clean)} g" style="width:${(clean / max) * 100}%;background:#22c55e"></div></div></td>
+          <td class="r num nowrap" style="width:200px"><b>${sig(m.picker_gco2e_per_station_hour)}</b> <span class="muted">g / station-h</span></td></tr>`;
+      }).join("");
+      html += `<h2 class="section-title" style="margin-top:0">Normal monitoring (no earthquakes)</h2>
+        <p class="section-sub">Quiet Tyrol recording, 10 min. Carbon-aware runs Eco while the grid is dirty and rechecks the data with backfill once it is clean.</p>
+        <div class="row cols-3">
+          <div class="card"><div class="kpi-label">Picker emissions</div><div class="big-stat num">−${sav.picker_emissions_pct}%</div><div class="kpi-sub">vs always-performance</div></div>
+          <div class="card"><div class="kpi-label">Picker emissions while the grid is dirty</div><div class="big-stat num">−${sav.dirty_picker_emissions_pct}%</div><div class="kpi-sub">work moved to cleaner hours</div></div>
+          <div class="card"><div class="kpi-label">Estimated compute cost</div><div class="big-stat num">−${sav.cost_pct}%</div><div class="kpi-sub">whole laptop emissions −${sav.host_emissions_pct}%</div></div>
+        </div>
+        <div class="card"><div class="card-head"><h2>Picker emissions per station-hour</h2></div>
+          <table>${bars}</table>
+          <div class="legend"><span><i style="background:#ef4444"></i>Emitted while grid was dirty</span><span><i style="background:#22c55e"></i>Emitted while grid was clean (incl. backfill)</span></div>
+        </div>`;
+    }
+    const eq = r.earthquake_summary || [];
+    if (eq.length) {
+      const rows = eq.map((e) => `<tr><td>${esc(CLIPS[e.clip] || e.clip)}</td><td>${MODES[e.mode] || e.mode}</td>
+        <td class="r num">${pct(e.recall_pct)}</td><td class="r num">${pct(e.precision_pct)}</td>
+        <td class="r num">${e.latency_p95_s != null ? e.latency_p95_s.toFixed(1) + " s" : "—"}</td>
+        <td class="r num">${sig(e.picker_mwh_per_station_hour)}</td><td class="r num">${sig(e.host_gco2e_per_station_hour)}</td>
+        <td class="r num">${e.backfill_windows ?? "—"}</td></tr>`).join("");
+      html += `<h2 class="section-title">During earthquakes</h2>
+        <p class="section-sub">After a quake the controller switches to Performance for 10 minutes and backfill rechecks Eco periods. This spends a little more energy to keep detection quality: every mode found the earthquake within the 60 s target.</p>
+        <div class="card"><table><thead><tr><th>Recording</th><th>Mode</th><th class="r">Recall</th><th class="r">Precision</th><th class="r">Time to save (p95)</th><th class="r">Picker mWh / station-h</th><th class="r">Laptop gCO₂e / station-h</th><th class="r">Backfill windows</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
+    const rec = r.recovery_experiments || [];
+    if (rec.length) {
+      html += `<h2 class="section-title">Small earthquakes recovered by backfill</h2>
+        <div class="card"><table><thead><tr><th>Recording</th><th>Mode</th><th class="r">Live recall</th><th class="r">Final recall</th><th class="r">Recovered</th></tr></thead><tbody>${
+          rec.map((e) => `<tr><td>${esc(CLIPS[e.clip] || e.clip)}</td><td>${MODES[e.mode] || e.mode}</td><td class="r num">${e.live_recall != null ? pct(e.live_recall * 100) : "—"}</td><td class="r num">${e.recall != null ? pct(e.recall * 100) : "—"}</td><td class="r num">${(e.recovered || []).length}</td></tr>`).join("")
+        }</tbody></table></div>`;
+    }
+    html += `<p class="note" style="margin-top:20px">Laptop energy from CodeCarbon (machine mode, includes background load). Picker and backfill share estimated from their CPU time. Emissions use the simulated location-based grid intensity of each interval.</p>`;
+    setHTML("resultsBody", html);
+  }
+
+  /* ---------- controls ---------- */
+  function renderControls() {
+    const sig_ = state.demo?.signal, ing = state.demo?.ingestor, c = state.system?.controller;
+    const points = sig_?.points || [];
+    const pick = (band, fn) => { const v = points.filter((p) => p.band === band).map((p) => p.intensity_gco2_kwh); return v.length ? fn(...v) : null; };
+    const presets = [["low", "Low", pick("low", Math.min) ?? 95], ["medium", "Medium", pick("medium", Math.max) ?? 220], ["high", "High", pick("high", Math.max) ?? 360]];
+    const cur = sig_?.pinned_intensity_gco2_kwh;
+    setAll(".band-buttons", sig_?.available === false ? unavailable("Carbon signal") : presets.map(([b, label, v]) =>
+      `<button class="band-btn ${b} ${cur === v ? "on" : ""}" data-action="pin" data-value="${v}"><strong>${label}</strong><span>${Math.round(v)} g/kWh → ${PROFILES[{ low: "performance", medium: "balanced", high: "eco" }[b]].label}</span></button>`).join(""));
+    setHTML("signalTag", sig_?.current ? `${bandChip(sig_.current.band)} <span class="muted" style="font-size:13px">${cur != null ? "held" : "following scenario"}</span>` : "");
+
+    const clips = ing?.available_clips || [];
+    document.querySelectorAll(".clip-select").forEach((sel) => {
+      const html = clips.map((k) => `<option value="${esc(k)}">${esc(CLIPS[k] || k)}</option>`).join("");
+      if (sel.__html !== html) { const v = sel.value; sel.innerHTML = html; sel.__html = html; if (clips.includes(v)) sel.value = v; }
+      sel.disabled = !clips.length;
     });
-
-    async function refreshAll() {
-      await Promise.allSettled([loadStatus(), loadReport(), loadEvents(), loadHistory()]);
+    let rs = "Ingestor unavailable";
+    if (ing?.available) {
+      rs = ing.running ? `▶ Replaying <b>${esc(CLIPS[ing.clip] || ing.clip)}</b> · ${ing.windows_sent} windows sent`
+        : ing.completed_at ? `Last replay: ${esc(CLIPS[ing.clip] || ing.clip)} · ${ing.windows_sent} windows · finished ${time(ing.completed_at)} UTC`
+        : "No replay started yet";
+      if (ing.last_error) rs += ` · <span class="t-high">${esc(ing.last_error)}</span>`;
     }
-    refreshAll();
-    setInterval(refreshAll, 15000);
-  </script>
+    setAll(".replay-status", rs);
+    document.querySelectorAll('[data-action="replay"]').forEach((b) => (b.disabled = !ing?.available || ing.running));
+
+    const ov = c?.override;
+    setHTML("overrideTag", ov ? `<span class="chip ${esc(ov.profile)}">${esc(PROFILES[ov.profile]?.label)} until ${time(ov.expires_at)}</span>` : `<span class="muted" style="font-size:13px">Automatic</span>`);
+    $("clearOverrideBtn").disabled = !ov;
+    document.querySelectorAll("#overrideSeg button").forEach((b) => b.classList.toggle("on", b.dataset.profile === state.overrideProfile));
+    const th = c?.thresholds;
+    const editing = ["thLow", "thHigh", "thCool"].includes(document.activeElement?.id);
+    if (th && !state.thDirty && !editing) { $("thLow").value = th.low_max_gco2_kwh; $("thHigh").value = th.high_min_gco2_kwh; $("thCool").value = th.cooldown_seconds; }
+  }
+
+  /* ---------- actions ---------- */
+  async function signal(body, label) {
+    try {
+      const res = await api("/demo/signal", { method: "POST", body: JSON.stringify(body) });
+      const cur = res.signal?.current;
+      toast(cur ? `Grid set to ${Math.round(cur.intensity_gco2_kwh)} gCO₂/kWh (${cur.band} carbon)` : label);
+      refresh(true);
+    } catch (e) { toast(`Could not change the grid signal: ${e.message}`, true); }
+  }
+  document.addEventListener("click", async (ev) => {
+    const row = ev.target.closest("[data-event]");
+    if (row) { selectEvent(Number(row.dataset.event)); return; }
+    const f = ev.target.closest("[data-filter]");
+    if (f) { state.eventFilter = f.dataset.filter; document.querySelectorAll("#eventFilter button").forEach((b) => b.classList.toggle("on", b === f)); renderEvents(); return; }
+    const mins = ev.target.closest("[data-mins]");
+    if (mins) { state.minutes = Number(mins.dataset.mins); document.querySelectorAll("#rangeSeg button").forEach((b) => b.classList.toggle("on", b === mins)); loadTimeline(); return; }
+    const prof = ev.target.closest("[data-profile]");
+    if (prof) { state.overrideProfile = prof.dataset.profile; renderControls(); return; }
+    const a = ev.target.closest("[data-action]");
+    if (!a) return;
+    const act = a.dataset.action;
+    if (act === "pin") signal({ action: "pin", intensity_gco2_kwh: Number(a.dataset.value) });
+    if (act === "signal-next") signal({ action: "next" });
+    if (act === "signal-resume") signal({ action: "resume" }, "Scenario resumed");
+    if (act === "replay") {
+      const clip = a.parentElement.querySelector(".clip-select")?.value;
+      try { await api("/demo/replay", { method: "POST", body: JSON.stringify({ clip }) }); toast(`Replay of ${CLIPS[clip] || clip} started. First windows arrive in about 60 s.`); refresh(true); }
+      catch (e) { toast(`Could not start the replay: ${e.message}`, true); }
+    }
+    if (act === "clear-override") {
+      try { await api("/controller/override", { method: "DELETE" }); toast("Override cleared. Back to automatic switching."); refresh(true); }
+      catch (e) { toast(`Could not clear the override: ${e.message}`, true); }
+    }
+  });
+  $("healthBtn").addEventListener("click", () => $("healthList").classList.toggle("open"));
+  $("overrideForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const minutes = Number($("ovMinutes").value) || 15, p = state.overrideProfile;
+    try {
+      await api("/controller/override", { method: "POST", body: JSON.stringify({ profile: p, duration_minutes: minutes, reason: $("ovReason").value.trim() || "operator override" }) });
+      toast(`${PROFILES[p].label} forced for ${minutes} min`); refresh(true);
+    } catch (e) { toast(`Override failed: ${e.message}`, true); }
+  });
+  ["thLow", "thHigh", "thCool"].forEach((id) => $(id).addEventListener("input", () => (state.thDirty = true)));
+  $("thresholdsForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const low = Number($("thLow").value), high = Number($("thHigh").value), cool = Number($("thCool").value);
+    if (!(low < high)) { toast("The low band limit must be below the high band limit.", true); return; }
+    try {
+      await api("/controller/thresholds", { method: "PUT", body: JSON.stringify({ low_max_gco2_kwh: low, high_min_gco2_kwh: high, cooldown_seconds: cool }) });
+      state.thDirty = false; toast(`Rules saved: low < ${low}, high ≥ ${high}, cooldown ${cool} s`); refresh(true);
+    } catch (e) { toast(`Could not save the rules: ${e.message}`, true); }
+  });
+
+  async function selectEvent(id) {
+    state.selectedId = id;
+    if (location.hash !== "#earthquakes") location.hash = "#earthquakes";
+    renderEvents();
+    try { state.detail = await api(`/events/${id}`); } catch (e) { state.detail = null; toast(`Could not load event: ${e.message}`, true); }
+    renderDetail();
+  }
+
+  /* ---------- loading ---------- */
+  async function loadTimeline() {
+    try { state.timeline = await api(`/carbon/timeline?minutes=${state.page === "carbon" ? state.minutes : 30}`); state.timelineError = null; }
+    catch (e) { state.timelineError = e.message; }
+    renderChart(state.page === "carbon" ? $("chartCarbon") : $("chartOverview"), state.page === "carbon" ? 340 : 260);
+    renderSwitches();
+  }
+  async function load(key, url) {
+    try { state[key] = await api(url); state[key + "Error"] = null; } catch (e) { state[key + "Error"] = e.message; if (key !== "system") state[key] = state[key] ?? null; else state.system = null; }
+  }
+  function renderAll(force) {
+    if (force) { document.querySelectorAll(".chart").forEach((c) => (c.__html = null)); }
+    renderHealth(); renderKPIs(); renderPipeline(); renderEvents(); renderSwitches(); renderBackfill(); renderControls(); renderChartLegend();
+    if (state.page === "results") renderResults();
+    if (state.page === "earthquakes") {
+      if (state.selectedId == null && state.events?.length) selectEvent(state.events[0].id);
+      renderDetail();
+    }
+    renderChart(state.page === "carbon" ? $("chartCarbon") : $("chartOverview"), state.page === "carbon" ? 340 : 260);
+  }
+  let busy = false;
+  async function refresh(manual = false) {
+    if (busy && !manual) return;
+    busy = true;
+    try {
+      const jobs = [load("system", "/system/status"), load("events", "/events"), load("backfills", "/backfills"), load("demo", "/demo/state"), loadTimeline()];
+      if (!state.geo) jobs.push(load("geo", "/geo"));
+      if (Date.now() - state.lastReport > 30000) { state.lastReport = Date.now(); jobs.push(load("report", "/report/carbon")); }
+      await Promise.allSettled(jobs);
+      if (state.selectedId != null && state.events) {
+        const cur = state.events.find((e) => e.id === state.selectedId);
+        if (cur && state.detail && cur.updated_at !== state.detail.updated_at) state.detail = await api(`/events/${cur.id}`).catch(() => state.detail);
+      }
+      const ok = !!state.system;
+      $("apiBanner").className = `banner${ok ? "" : " show"}`;
+      $("apiBanner").textContent = ok ? "" : `Cannot reach the results API (${state.systemError}). Retrying every 4 s…`;
+      $("liveDot").className = `dot ${ok ? "ok" : "down"}`;
+      document.querySelectorAll(".updatedText").forEach((el) => (el.textContent = ok ? `Live · updated ${time(new Date().toISOString(), true)} UTC` : "Disconnected"));
+      renderAll(false);
+    } finally { busy = false; }
+  }
+  window.addEventListener("hashchange", route);
+  let resizeTimer;
+  window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => renderAll(true), 150); });
+  route();
+  refresh(true);
+  setInterval(refresh, 4000);
+</script>
 </body>
 </html>

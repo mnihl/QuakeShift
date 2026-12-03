@@ -1,0 +1,269 @@
+{
+  "sources": {
+    "stations_IV": "INGV Rete Sismica Nazionale FDSN Station Web Service (webservices.ingv.it)",
+    "stations_OE": "GeoSphere Austria / ORFEUS EIDA FDSN Station Web Service (www.orfeus-eu.org)",
+    "events": "EMSC-RTS reference catalogue (data/replay/emsc_reference.csv)"
+  },
+  "regions": {
+    "IV": {
+      "name": "Central Italy · INGV (IV)",
+      "network": "IV",
+      "core_stations": ["IV.ATVO", "IV.ATMI", "IV.ATFO"],
+      "bounds": {
+        "lat_min": 42.88,
+        "lat_max": 43.70,
+        "lon_min": 12.14,
+        "lon_max": 13.24
+      }
+    },
+    "OE": {
+      "name": "Tyrol & Western Austria · GeoSphere (OE)",
+      "network": "OE",
+      "core_stations": ["OE.SQTA", "OE.MOTA", "OE.WATA", "OE.FETA"],
+      "bounds": {
+        "lat_min": 46.66,
+        "lat_max": 47.62,
+        "lon_min": 9.74,
+        "lon_max": 12.82
+      }
+    }
+  },
+  "stations": [
+    {
+      "id": "IV.ATVO",
+      "network": "IV",
+      "station": "ATVO",
+      "latitude": 43.38211,
+      "longitude": 12.40663,
+      "elevation_m": 638.0,
+      "site_name": "AVT - Monte Valentino",
+      "is_core": true
+    },
+    {
+      "id": "IV.ATMI",
+      "network": "IV",
+      "station": "ATMI",
+      "latitude": 43.33419,
+      "longitude": 12.26801,
+      "elevation_m": 581.0,
+      "site_name": "AVT - Monte Miggiano",
+      "is_core": true
+    },
+    {
+      "id": "IV.ATFO",
+      "network": "IV",
+      "station": "ATFO",
+      "latitude": 43.3666,
+      "longitude": 12.5715,
+      "elevation_m": 960.0,
+      "site_name": "Monte Foce - Gubbio",
+      "is_core": true
+    },
+    {
+      "id": "IV.ATPC",
+      "network": "IV",
+      "station": "ATPC",
+      "latitude": 43.4807,
+      "longitude": 12.457,
+      "elevation_m": 810.0,
+      "site_name": "Poggio Castellaccio",
+      "is_core": false
+    },
+    {
+      "id": "IV.MURB",
+      "network": "IV",
+      "station": "MURB",
+      "latitude": 43.263,
+      "longitude": 12.5246,
+      "elevation_m": 845.0,
+      "site_name": "Monte Urbino",
+      "is_core": false
+    },
+    {
+      "id": "IV.APEC",
+      "network": "IV",
+      "station": "APEC",
+      "latitude": 43.55846,
+      "longitude": 12.41991,
+      "elevation_m": 488.0,
+      "site_name": "Apecchio",
+      "is_core": false
+    },
+    {
+      "id": "OE.SQTA",
+      "network": "OE",
+      "station": "SQTA",
+      "latitude": 47.2205,
+      "longitude": 11.2087,
+      "elevation_m": 1307.0,
+      "site_name": "Sankt Quirin, Tyrol",
+      "is_core": true
+    },
+    {
+      "id": "OE.MOTA",
+      "network": "OE",
+      "station": "MOTA",
+      "latitude": 47.3448,
+      "longitude": 11.1037,
+      "elevation_m": 1575.0,
+      "site_name": "Moosalm, Tyrol",
+      "is_core": true
+    },
+    {
+      "id": "OE.WATA",
+      "network": "OE",
+      "station": "WATA",
+      "latitude": 47.3357,
+      "longitude": 11.5763,
+      "elevation_m": 1492.0,
+      "site_name": "Walderalm, Tyrol",
+      "is_core": true
+    },
+    {
+      "id": "OE.FETA",
+      "network": "OE",
+      "station": "FETA",
+      "latitude": 47.0211,
+      "longitude": 10.7291,
+      "elevation_m": 1632.0,
+      "site_name": "Feichten / Kaunertal, Tyrol",
+      "is_core": true
+    },
+    {
+      "id": "OE.WTTA",
+      "network": "OE",
+      "station": "WTTA",
+      "latitude": 47.2638,
+      "longitude": 11.6363,
+      "elevation_m": 1764.0,
+      "site_name": "Wattenberg, Tyrol",
+      "is_core": false
+    },
+    {
+      "id": "OE.RETA",
+      "network": "OE",
+      "station": "RETA",
+      "latitude": 47.4871,
+      "longitude": 10.7623,
+      "elevation_m": 965.0,
+      "site_name": "Reutte / Plansee, Tyrol",
+      "is_core": false
+    },
+    {
+      "id": "OE.DAVA",
+      "network": "OE",
+      "station": "DAVA",
+      "latitude": 47.2867,
+      "longitude": 9.8803,
+      "elevation_m": 1602.0,
+      "site_name": "Damuels, Vorarlberg",
+      "is_core": false
+    },
+    {
+      "id": "OE.ABTA",
+      "network": "OE",
+      "station": "ABTA",
+      "latitude": 46.7474,
+      "longitude": 12.5123,
+      "elevation_m": 1041.0,
+      "site_name": "Abfaltersbach / Pustertal, Tyrol",
+      "is_core": false
+    },
+    {
+      "id": "OE.LESA",
+      "network": "OE",
+      "station": "LESA",
+      "latitude": 47.4243,
+      "longitude": 12.677,
+      "elevation_m": 1029.5,
+      "site_name": "Schwarzleotal / Leogang, Salzburg",
+      "is_core": false
+    }
+  ],
+  "reference_events": [
+    {
+      "event_id": "20230309_0000266",
+      "label": "Umbertide",
+      "clip": "umbertide",
+      "network": "IV",
+      "origin_time_utc": "2023-03-09T19:08:06.4Z",
+      "latitude": 43.29,
+      "longitude": 12.39,
+      "depth_km": 8.0,
+      "magnitude": 4.6,
+      "magnitude_type": "ml",
+      "region": "CENTRAL ITALY",
+      "catalog": "EMSC-RTS"
+    },
+    {
+      "event_id": "20241031_0000218",
+      "label": "Tyrol (Gschnitz)",
+      "clip": "tyrol",
+      "network": "OE",
+      "origin_time_utc": "2024-10-31T19:19:42.51Z",
+      "latitude": 47.1064,
+      "longitude": 11.3513,
+      "depth_km": 7.0,
+      "magnitude": 3.6,
+      "magnitude_type": "ml",
+      "region": "AUSTRIA",
+      "catalog": "EMSC-RTS"
+    },
+    {
+      "event_id": "20241016_0000007",
+      "label": "Western Austria",
+      "clip": "tyrol_small",
+      "network": "OE",
+      "origin_time_utc": "2024-10-16T01:15:44.27Z",
+      "latitude": 47.1597,
+      "longitude": 9.9835,
+      "depth_km": 3.0,
+      "magnitude": 3.1,
+      "magnitude_type": "ml",
+      "region": "AUSTRIA",
+      "catalog": "EMSC-RTS"
+    },
+    {
+      "event_id": "20240125_0000363",
+      "label": "Pillersee",
+      "clip": "pillersee_25",
+      "network": "OE",
+      "origin_time_utc": "2024-01-25T00:24:00.99Z",
+      "latitude": 47.521,
+      "longitude": 12.568,
+      "depth_km": 10.0,
+      "magnitude": 2.0,
+      "magnitude_type": "ml",
+      "region": "AUSTRIA",
+      "catalog": "EMSC-RTS"
+    },
+    {
+      "event_id": "20240410_0000139",
+      "label": "Cagli",
+      "clip": "cagli",
+      "network": "IV",
+      "origin_time_utc": "2024-04-10T13:33:50.45Z",
+      "latitude": 43.6127,
+      "longitude": 12.7267,
+      "depth_km": 45.0,
+      "magnitude": 2.7,
+      "magnitude_type": "ml",
+      "region": "CENTRAL ITALY",
+      "catalog": "EMSC-RTS"
+    },
+    {
+      "event_id": "20230511_0000249",
+      "label": "Visso",
+      "clip": "visso",
+      "network": "IV",
+      "origin_time_utc": "2023-05-11T23:41:58.9Z",
+      "latitude": 42.98,
+      "longitude": 13.12,
+      "depth_km": 9.0,
+      "magnitude": 3.1,
+      "magnitude_type": "ml",
+      "region": "CENTRAL ITALY",
+      "catalog": "EMSC-RTS"
+    }
+  ]
+}
