@@ -84,7 +84,7 @@ kubectl --context kind-quakeshift -n quakeshift rollout status deployment/ingest
 
 After loading a rebuilt image, restart the deployment that uses it.
 
-To switch picker profiles manually, scale the target deployment up and the current one down (for Tyrol, update `CORE_STATIONS` and `REPLAY_CLIP` in [k8s/pickers/configmap.yaml](k8s/pickers/configmap.yaml)):
+To switch picker profiles manually, scale the target deployment up and the current one down (to replay Tyrol on start, set `REPLAY_CLIP` in [k8s/pickers/configmap.yaml](k8s/pickers/configmap.yaml)):
 
 ```powershell
 kubectl --context kind-quakeshift -n quakeshift scale deployment/picker-eco --replicas=1

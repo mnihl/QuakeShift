@@ -4,6 +4,6 @@ metadata:
   name: picker-config
   namespace: quakeshift
 data:
-  # Umbertide defaults; for Tyrol set CORE_STATIONS=OE.SQTA,OE.MOTA,OE.WATA,OE.FETA and REPLAY_CLIP=tyrol.
-  CORE_STATIONS: IV.ATVO,IV.ATMI,IV.ATFO
+  # Core stations for eco in both regions (Central Italy IV and Tyrol OE), so any replay works in eco.
+  CORE_STATIONS: IV.ATVO,IV.ATMI,IV.ATFO,OE.SQTA,OE.MOTA,OE.WATA,OE.FETA
   REPLAY_CLIP: umbertide
