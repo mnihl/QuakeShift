@@ -83,7 +83,7 @@ def test_k8s_pickers_manifests_match_contracts():
     by_name = {doc["metadata"]["name"]: doc for doc in docs}
     assert set(by_name) == {"picker-config", "ingestor", "picker-eco", "picker-balanced", "picker-performance"}
 
-    assert by_name["picker-config"]["data"]["CORE_STATIONS"] == "IV.ATVO,IV.ATMI,IV.ATFO"
+    assert by_name["picker-config"]["data"]["CORE_STATIONS"] == "IV.ATVO,IV.ATMI,IV.ATFO,OE.SQTA,OE.MOTA,OE.WATA,OE.FETA"
     assert by_name["picker-balanced"]["spec"]["replicas"] == 1
     assert by_name["picker-eco"]["spec"]["replicas"] == 0
     assert by_name["picker-performance"]["spec"]["replicas"] == 0

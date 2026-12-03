@@ -166,13 +166,13 @@ All Python services read configuration exclusively from environment variables so
 | `PICKER_PROFILE` | `balanced` | `eco` / `balanced` / `performance` | pickers |
 | `BACKFILL_START` / `BACKFILL_END` | `2024-05-01T10:00:00Z` | Job env (set by controller) | backfill-job |
 | `BACKFILL_PERIOD_ID` | Omit for manual jobs using recorded time | Controller jobs use replay wall time and tag picks with the period ID | backfill-job |
-| `CORE_STATIONS` | `IV.ATVO,IV.ATMI,IV.ATFO` | ConfigMap for the selected replay | pickers (`eco`) |
+| `CORE_STATIONS` | `IV.ATVO,IV.ATMI,IV.ATFO` | ConfigMap with the core stations of both regions | pickers (`eco`) |
 | `CARBON_SIGNAL_URL` | `http://localhost:8001` | `http://carbon-signal.quakeshift.svc:8001` | carbon-controller |
 | `CONTROLLER_URL` | `http://localhost:8002` | `http://carbon-controller.quakeshift.svc:8002` | results-api |
 | `PROMETHEUS_URL` | `http://localhost:9090` | `http://prometheus.quakeshift.svc:9090` | carbon-controller, results-api |
 | `METRICS_PORT` | `9100` | `9100` | all services |
 
-For the Tyrol replay, use `OE.SQTA,OE.MOTA,OE.WATA,OE.FETA` for `CORE_STATIONS`.
+The Kubernetes ConfigMap lists the Central Italy core stations and the Tyrol core stations (`OE.SQTA,OE.MOTA,OE.WATA,OE.FETA`), so eco works for every replay.
 
 ### Observability & Dashboard Conventions
 - **Prometheus pod discovery.** Each service pod includes the scrape annotations `prometheus.io/scrape: "true"`, `prometheus.io/port: "9100"`, and `prometheus.io/path: "/metrics"`.
