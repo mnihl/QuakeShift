@@ -1,0 +1,272 @@
+{
+  "title": "QuakeShift - System & Energy",
+  "uid": "quakeshift-system-energy",
+  "schemaVersion": 39,
+  "refresh": "10s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Host, cluster, and picker energy (last 5m)",
+      "description": "CodeCarbon host energy and cAdvisor CPU-share estimates for cluster pods and pickers + backfill",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(quakeshift_host_energy_kwh_total[5m]))",
+          "legendFormat": "Host total"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(increase(quakeshift_host_energy_kwh_total[5m])) * clamp_max(sum(increase(container_cpu_usage_seconds_total{namespace=\"quakeshift\",container!=\"\"}[5m])) / (sum(increase(quakeshift_host_cpu_busy_seconds_total[5m])) > 0), 1)",
+          "legendFormat": "Cluster pods est."
+        },
+        {
+          "refId": "C",
+          "expr": "sum(increase(quakeshift_host_energy_kwh_total[5m])) * clamp_max(sum(increase(container_cpu_usage_seconds_total{namespace=\"quakeshift\",container=~\"picker|backfill\"}[5m])) / (sum(increase(quakeshift_host_cpu_busy_seconds_total[5m])) > 0), 1)",
+          "legendFormat": "Pickers + backfill est."
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Estimated cluster and picker emissions (last 5m)",
+      "description": "Estimated kWh multiplied by current grid carbon intensity",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: gCO₂e"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(quakeshift_host_energy_kwh_total[5m])) * clamp_max(sum(increase(container_cpu_usage_seconds_total{namespace=\"quakeshift\",container!=\"\"}[5m])) / (sum(increase(quakeshift_host_cpu_busy_seconds_total[5m])) > 0), 1) * max(quakeshift_carbon_intensity_gco2_kwh)",
+          "legendFormat": "Cluster pods est."
+        },
+        {
+          "refId": "B",
+          "expr": "sum(increase(quakeshift_host_energy_kwh_total[5m])) * clamp_max(sum(increase(container_cpu_usage_seconds_total{namespace=\"quakeshift\",container=~\"picker|backfill\"}[5m])) / (sum(increase(quakeshift_host_cpu_busy_seconds_total[5m])) > 0), 1) * max(quakeshift_carbon_intensity_gco2_kwh)",
+          "legendFormat": "Pickers + backfill est."
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Pipeline latency p95 vs 60 s target",
+      "description": "End-to-end live detection latency from first P-wave arrival to DB commit",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 60 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, profile) (rate(quakeshift_pipeline_latency_seconds_bucket{stage=\"end_to_end\"}[10m])))",
+          "legendFormat": "p95 ({{profile}})"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Grid carbon intensity",
+      "description": "Clean (<150 -> performance), medium (150-300 -> balanced), dirty (>=300 -> eco)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: gCO₂e/kWh",
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 150 },
+              { "color": "red", "value": 300 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (source) (quakeshift_carbon_intensity_gco2_kwh)",
+          "legendFormat": "{{source}}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Active mode and profile switches",
+      "description": "Active picker profile (1 = active) and switch attempts in the last 15 minutes",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (profile) (quakeshift_active_profile)",
+          "legendFormat": "active: {{profile}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (outcome) (increase(quakeshift_profile_switches_total[15m]))",
+          "legendFormat": "switches ({{outcome}}, 15m)"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Kafka lag and picker replicas",
+      "description": "Live picker lag (scales up at 12) and desired picker replica count",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 12 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(kafka_consumergroup_lag{consumergroup=\"live-pickers\",topic=\"waveforms\"})",
+          "legendFormat": "live-pickers lag"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (profile) (quakeshift_picker_replicas)",
+          "legendFormat": "replicas: {{profile}}"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Firing alerts",
+      "description": "Count of active Prometheus alerts (lag, stale stations, failed switches)",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": { "x": 0, "y": 24, "w": 6, "h": 6 },
+      "options": {
+        "colorMode": "background",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count(ALERTS{alertname=~\"QuakeShift.*\",alertstate=\"firing\"}) or vector(0)",
+          "legendFormat": "Firing"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Active alert details",
+      "description": "Pending or firing Prometheus alerts for growing lag, stale stations, and failed switches",
+      "type": "table",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": { "x": 6, "y": 24, "w": 18, "h": 6 },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No active alerts"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ALERTS{alertname=~\"QuakeShift.*\",alertstate=~\"pending|firing\"}",
+          "format": "table",
+          "instant": true
+        }
+      ]
+    }
+  ]
+}

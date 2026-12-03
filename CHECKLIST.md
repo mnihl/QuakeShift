@@ -68,15 +68,15 @@ Use this as one shared list. Either teammate can pick up any unchecked item. Dis
 - [x] Deploy Grafana with its Prometheus datasource and the [QuakeShift dashboard](k8s/monitoring/grafana/dashboards/quakeshift.json).
 - [x] Run CodeCarbon on the host and export `quakeshift_host_energy_kwh_total`. Use cAdvisor CPU time to estimate the cluster pod and picker shares. [Measurement guide](README.md#monitor-quakeshift)
 - [x] Build the evaluator Job. Score catalogue matches, precision, detection delay, and backfill recovery. Publish the saved scores to Prometheus through `results-api`.
-- [ ] Add `ai-pipeline.json` with pick rate by phase and mode, confidence distribution, inference and stage latency, Kafka throughput and lag, recall and precision, and backfill recovery.
-- [ ] Add `system-energy.json` with cluster and picker kWh and gCO₂e, pipeline p95 against the 60-second target, active mode and switches, Kafka lag and replica counts. Add alerts for growing lag, stale stations, and failed switches.
+- [x] Add [ai-pipeline.json](k8s/monitoring/grafana/dashboards/ai-pipeline.json) with pick rate by phase and mode, confidence distribution, inference and stage latency, Kafka throughput and lag, recall and precision, and backfill recovery.
+- [x] Add [system-energy.json](k8s/monitoring/grafana/dashboards/system-energy.json) with cluster and picker kWh and gCO₂e, pipeline p95 against the 60-second target, active mode and switches, Kafka lag and replica counts. Add [Prometheus alerts](k8s/monitoring/prometheus/alerts.yml) for growing lag, stale stations, and failed switches.
 
 ## 4. Test, finish the diagrams, and prepare the presentation
 
 ### Tests and integration
 
-- [ ] Add Dockerfiles and `pytest` unit tests for the ingestor, pickers, associator, results API, evaluator, carbon signal, and carbon controller. Expose `/metrics` on the long-running services as defined in the contracts.
-- [ ] Send structured JSON logs to stdout. Include `timestamp`, `service`, and `profile`. Keep `window_id` or `event_id` in the seismic and results logs, and `reason` in the associator, carbon signal, and controller logs.
+- [x] Add Dockerfiles and `pytest` unit tests for the ingestor, pickers, associator, results API, evaluator, carbon signal, and carbon controller. Expose `/metrics` on the long-running services as defined in the contracts.
+- [x] Send structured JSON logs to stdout. Include `timestamp`, `service`, and `profile`. Keep `window_id` or `event_id` in the seismic and results logs, and `reason` in the associator, carbon signal, and controller logs.
 - [x] Add [GitHub Actions](.github/workflows/ci.yml) for lint and `pytest` on pull requests and `main`. On `main`, build and deploy the images to `kind`, stop the picker during Umbertide, and check that the expected event appears once.
 - [x] Confirm the first run on GitHub passes and publishes the tested images to the container registry.
 - [ ] Run the integrated system on `kind` with the real images. Check full replay, mode switches, backfill, and both dashboards. Keep the synthetic producer and mock picker for isolated tests.
@@ -100,4 +100,5 @@ Use this as one shared list. Either teammate can pick up any unchecked item. Dis
 - [x] Compare always-performance, always-eco, and carbon-aware with backfill on Umbertide and Tyrol. All six runs found their catalogue earthquake in 7.4–8.8 s. [Replay results](results_api/replay_results.json) include host energy, estimated cluster pod and picker energy, simulated emissions, and estimated compute cost.
   - In two quiet Tyrol comparisons, carbon-aware cut estimated picker and backfill emissions by 71–74% versus always-performance under the simulated grid. Both backfill jobs finished, and no aftershock boost fired.
 - [ ] Write the final report covering the architecture, decisions, UML, trade-offs, energy accounting boundary, and experiment results.
+  - Include container base-image justification: `python:3.11-slim` (Debian slim, `glibc`) vs Alpine (`musl`) for `manylinux` ML/seismic wheels ([ADR-007](docs/adr/007-local-kubernetes-cpu.md)).
 - [ ] Rehearse the 15-minute presentation and Q&A together so either teammate can explain the system and its results.

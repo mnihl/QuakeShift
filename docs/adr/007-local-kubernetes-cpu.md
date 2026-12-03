@@ -9,6 +9,7 @@ The course requires deployment on Kubernetes and asks us to justify the deployme
 ## Decision
 
 - Package every service as a **container** and run it on a **local Kubernetes cluster** (kind, minikube as a fallback).
+- Base all Python containers on **`python:3.11-slim`** (Debian slim, `glibc`) with CPU-only PyTorch wheels (`torch==2.15.0+cpu`) and pre-cached SeisBench weights.
 - Use **CPUs only**. All models run on CPU.
 - Long-running services (ingestor, pickers, associator, API, controller, Kafka, PostgreSQL) are **Deployments/StatefulSets**. Back-fill and evaluation are **Jobs**.
 - Scaling is done by the carbon controller (ADR-004, ADR-005), not by a separate autoscaler, so two controllers never change the same Deployment.
@@ -21,6 +22,7 @@ The course requires deployment on Kubernetes and asks us to justify the deployme
 | Docker Compose | Simpler, but has no Deployments or scaling API, so no real dynamic redeployment. |
 | Managed cloud Kubernetes | Costs money and is not needed to show the behaviour. We could choose a low-carbon region there, which we cannot do locally. |
 | GPU nodes | We have none; the models are small enough for CPU. |
+| Alpine Linux (`python:3.11-alpine`) | Smaller base image, but uses `musl libc` instead of `glibc`. PyTorch, SciPy, ObsPy, and `confluent-kafka` ship `manylinux` (`glibc`) wheels; Alpine would fail or compile C/Fortran extensions from source (slower builds, often larger final images). |
 
 ## Consequences
 

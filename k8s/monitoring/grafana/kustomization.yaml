@@ -5,4 +5,7 @@ resources:
 configMapGenerator:
   - name: grafana-dashboards
     namespace: quakeshift
-    files: [dashboards/quakeshift.json]
+    files:
+      - dashboards/quakeshift.json
+      - dashboards/ai-pipeline.json
+      - dashboards/system-energy.json
