@@ -147,6 +147,7 @@ New-Item -ItemType Directory -Force $logs -ErrorAction Stop | Out-Null
 $background = @(
   @{ Name = "Console";       Port = 8000; Exe = "kubectl"; Args = "--context $Ctx -n $Ns port-forward svc/results-api 8000:8000" },
   @{ Name = "Grafana";       Port = 3000; Exe = "kubectl"; Args = "--context $Ctx -n $Ns port-forward svc/grafana 3000:3000" },
+  @{ Name = "Prometheus";    Port = 9090; Exe = "kubectl"; Args = "--context $Ctx -n $Ns port-forward svc/prometheus 9090:9090" },
   @{ Name = "Host energy";   Port = 9105; Exe = $Python;   Args = "-m monitoring.host_energy" }
 )
 $started = @{}
@@ -161,7 +162,7 @@ function Start-Missing {
   }
 }
 
-Step "Starting the console, Grafana and the energy exporter"
+Step "Starting the console, Grafana, Prometheus and the energy exporter"
 try {
   Start-Missing
   Wait-Until "the console on port 8000" 60 { Test-Port 8000 }
@@ -170,6 +171,7 @@ try {
   Write-Host "  QuakeShift is running" -ForegroundColor Green
   Write-Host "    Console   http://localhost:8000"
   Write-Host "    Grafana   http://localhost:3000/d/quakeshift"
+  Write-Host "    Prometheus http://localhost:9090"
   Write-Host "    Logs      $logs"
   Write-Host ""
   Write-Host "  Keep this window open. Press Ctrl+C to stop." -ForegroundColor Yellow
