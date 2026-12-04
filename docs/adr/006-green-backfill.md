@@ -10,7 +10,7 @@ Eco checks fewer stations and skips quiet windows, so it can miss smaller earthq
 
 The controller records completed eco periods in PostgreSQL. It uses the grid forecast to choose a cleaner slot before the oldest recording expires. A due slot or a clean grid can start a job when live lag is low. Within 12 hours of expiry, it schedules the period immediately, still subject to the lag check.
 
-The Job seeks the `waveforms` topic with its own `backfill` group, runs EQTransformer on all stations, and publishes only picks inside the period. The controller records whether the Job finished, needs a retry, or expired.
+The Job seeks the `waveforms` topic with its own `backfill` group, runs EQTransformer on all stations, and publishes only picks inside the period. The controller records whether the Job finished, failed after its Kubernetes retries, needs a retry because it disappeared, or expired.
 
 The associator adds missed earthquakes or merges extra picks into overlapping events. It keeps the original timing and profile of live detections. [Event matching](010-latency-and-deduplication.md)
 

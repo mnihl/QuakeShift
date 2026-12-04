@@ -36,7 +36,9 @@ opt Slot is due or grid is clean, and lag is low enough
   Kubernetes --> Controller : job status
   alt Job succeeded
     Controller -> DB : count added and updated events\nand mark period done
-  else Job failed or disappeared
+  else Job failed
+    Controller -> DB : mark period failed
+  else Job disappeared
     Controller -> DB : retry later or mark expired
   end
 end

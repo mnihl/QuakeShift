@@ -27,6 +27,7 @@ from carbon_controller.policy import (
 )
 
 RETENTION_DAYS = 7
+MIN_BACKFILL_PERIOD = timedelta(seconds=10)  # One ingestor window step.
 ACTIVE_PROFILE = Gauge("quakeshift_active_profile", "Active picker profile (1=active, 0=inactive).", ("profile",))
 PICKER_REPLICAS = Gauge("quakeshift_picker_replicas", "Current desired picker replicas.", ("profile",))
 PROFILE_SWITCHES = Counter(
@@ -140,11 +141,12 @@ class Controller:
             return False
 
         self.k8s.scale_deployment(old_dep, 0)
-        if from_profile == "eco" and self.eco_started_at is not None and now > self.eco_started_at:
-            conn.execute(
-                "INSERT INTO backfill_periods (period_start, period_end, retention_deadline, status) VALUES (%s, %s, %s, 'pending')",
-                (self.eco_started_at, now, self.eco_started_at + timedelta(days=RETENTION_DAYS)),
-            )
+        if from_profile == "eco" and self.eco_started_at is not None:
+            if now - self.eco_started_at >= MIN_BACKFILL_PERIOD:
+                conn.execute(
+                    "INSERT INTO backfill_periods (period_start, period_end, retention_deadline, status) VALUES (%s, %s, %s, 'pending')",
+                    (self.eco_started_at, now, self.eco_started_at + timedelta(days=RETENTION_DAYS)),
+                )
             self.eco_started_at = None
         if to_profile == "eco":
             self.eco_started_at = now
@@ -180,7 +182,7 @@ class Controller:
                 )
                 _log("performance", "backfill_done", job=running["job_name"], period_id=running["id"])
             elif job_state in ("failed", "missing"):
-                next_status = "expired" if running["retention_deadline"] <= now else "pending"
+                next_status = "failed" if job_state == "failed" else "expired" if running["retention_deadline"] <= now else "pending"
                 conn.execute("UPDATE backfill_periods SET status = %s, updated_at = NOW() WHERE id = %s", (next_status, running["id"]))
                 _log("performance", f"backfill_{job_state}", job=running["job_name"], period_id=running["id"])
             return

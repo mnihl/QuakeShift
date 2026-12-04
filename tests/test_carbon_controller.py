@@ -11,6 +11,7 @@ import yaml
 from fastapi import HTTPException
 
 from carbon_controller import __main__ as ctrl_mod
+from carbon_controller.k8s import K8sClient
 from carbon_controller.policy import (
     OverrideState,
     Thresholds,
@@ -164,6 +165,41 @@ def test_reconcile_backfill_schedules_launches_and_completes_job():
     c.reconcile_backfill(conn2, forecast, intensity=100.0, lag=0, now=NOW + timedelta(minutes=5))
     done_sql = [call.args[0] for call in conn2.execute.call_args_list if "status = 'done'" in call.args[0]]
     assert len(done_sql) == 1
+
+    # Tick 3: Job failed after its Kubernetes retries -> period marked failed instead of queued again.
+    fake_k8s.get_job_status.return_value = "failed"
+    conn3 = Mock()
+    conn3.execute.return_value.fetchone.return_value = period
+    c.reconcile_backfill(conn3, forecast, intensity=100.0, lag=0, now=NOW + timedelta(minutes=10))
+    assert conn3.execute.call_args_list[-1].args[1] == ("failed", 7)
+
+
+def test_job_status_reads_job_conditions():
+    k8s = K8sClient(token="unused")
+    # restartPolicy OnFailure: a failed Job reports failed=1 with a Failed condition.
+    k8s._request = Mock(return_value={"status": {"failed": 1, "conditions": [{"type": "Failed", "status": "True"}]}})
+    assert k8s.get_job_status("backfill-15") == "failed"
+    k8s._request.return_value = {"status": {"succeeded": 1, "conditions": [{"type": "Complete", "status": "True"}]}}
+    assert k8s.get_job_status("backfill-15") == "succeeded"
+    k8s._request.return_value = {"status": {"active": 1}}
+    assert k8s.get_job_status("backfill-15") == "running"
+
+
+def test_short_eco_period_is_not_queued_for_backfill():
+    fake_k8s = Mock()
+    fake_k8s.wait_deployment_ready.return_value = True
+    c = ctrl_mod.Controller(k8s=fake_k8s, dsn="unused")
+    c.current_profile, c.eco_started_at = "eco", NOW
+
+    # Controller restarted during eco and switched away 45 microseconds later.
+    conn = Mock()
+    assert c.switch_profile("balanced", 1, 200.0, 0, "carbon_band:balanced", NOW + timedelta(microseconds=45), conn)
+    assert not any("backfill_periods" in call.args[0] for call in conn.execute.call_args_list)
+
+    # A real eco period is still queued.
+    c.switch_profile("eco", 1, 350.0, 0, "carbon_band:eco", NOW + timedelta(minutes=1), conn)
+    c.switch_profile("balanced", 1, 200.0, 0, "carbon_band:balanced", NOW + timedelta(minutes=3), conn)
+    assert sum("backfill_periods" in call.args[0] for call in conn.execute.call_args_list) == 1
 
 
 def test_override_does_not_block_during_slow_profile_switch(monkeypatch):

@@ -104,9 +104,7 @@ class K8sClient:
             if err.code == 404:
                 return "missing"
             raise
-        status = doc.get("status", {})
-        if int(status.get("succeeded") or 0) >= 1:
-            return "succeeded"
-        if int(status.get("failed") or 0) >= int(doc.get("spec", {}).get("backoffLimit", 2)) + 1:
-            return "failed"
+        for cond in doc.get("status", {}).get("conditions") or []:
+            if cond.get("status") == "True" and cond.get("type") in ("Complete", "Failed"):
+                return "succeeded" if cond["type"] == "Complete" else "failed"
         return "running"

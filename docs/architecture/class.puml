@@ -75,6 +75,7 @@ enum BackfillStatus <<enumeration>> {
   scheduled
   running
   done
+  failed
   expired
 }
 

@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS backfill_periods (
     period_start        TIMESTAMPTZ NOT NULL,
     period_end          TIMESTAMPTZ NOT NULL,
     retention_deadline  TIMESTAMPTZ NOT NULL,
-    status              TEXT NOT NULL CHECK (status IN ('pending', 'scheduled', 'running', 'done', 'expired')),
+    status              TEXT NOT NULL CHECK (status IN ('pending', 'scheduled', 'running', 'done', 'failed', 'expired')),
     scheduled_for       TIMESTAMPTZ,
     job_name            TEXT,
     events_added        INTEGER NOT NULL DEFAULT 0,
