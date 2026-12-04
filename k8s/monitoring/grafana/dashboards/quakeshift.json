@@ -139,7 +139,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "increase(quakeshift_host_energy_kwh_total[5m]) * clamp_max(sum(increase(container_cpu_usage_seconds_total{namespace=\"quakeshift\",container=~\"picker|backfill\"}[5m])) / (increase(quakeshift_host_cpu_busy_seconds_total[5m]) > 0), 1)"
+          "expr": "sum(increase(quakeshift_host_energy_kwh_total[5m])) * clamp_max(sum(increase(container_cpu_usage_seconds_total{namespace=\"quakeshift\",container=~\"picker|backfill\"}[5m])) / (sum(increase(quakeshift_host_cpu_busy_seconds_total[5m])) > 0), 1)"
         }
       ]
     },
@@ -167,6 +167,46 @@
         {
           "refId": "A",
           "expr": "max by (source) (quakeshift_carbon_intensity_gco2_kwh)"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Picker carbon per station-hour (target ≤ 0.005 g)",
+      "description": "Picker and backfill emissions over the last 5 min divided by the station-hours ingested. Shown only while a replay is running.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: gCO₂e",
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "green", "value": null},
+              {"color": "red", "value": 0.005}
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "picker gCO₂e / station-h",
+          "expr": "sum(increase(quakeshift_host_energy_kwh_total[5m])) * clamp_max(sum(increase(container_cpu_usage_seconds_total{namespace=\"quakeshift\",container=~\"picker|backfill\"}[5m])) / (sum(increase(quakeshift_host_cpu_busy_seconds_total[5m])) > 0), 1) * max(quakeshift_carbon_intensity_gco2_kwh) / (count(sum by (station) (increase(quakeshift_windows_ingested_total[5m])) > 0) / 12)"
         }
       ]
     }
