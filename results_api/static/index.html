@@ -355,8 +355,8 @@
   /* ---------- helpers ---------- */
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "");
-  const time = (iso, sec = false) => iso ? new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: sec ? "2-digit" : undefined, timeZone: "UTC" }) : "—";
-  const dateTime = (iso) => iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "UTC" }) + " UTC" : "—";
+  const time = (iso, sec = false) => iso ? new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: sec ? "2-digit" : undefined, timeZone: "Europe/Vienna" }) : "—";
+  const dateTime = (iso) => iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Vienna" }) + " CET" : "—";
   const pct = (v, d = 0) => (v == null ? "—" : `${Number(v).toFixed(d)}%`);
   const sig = (v, n = 3) => (v == null ? "—" : Number(v).toPrecision(n).replace(/\.?0+$/, ""));
   const profileChip = (p) => p ? `<span class="chip ${esc(p)}">${esc(PROFILES[p]?.label || p)}</span>` : "—";
@@ -432,7 +432,7 @@
   function controllerLine(c) {
     if (!c) return "Carbon controller unavailable";
     const p = PROFILES[c.profile]?.label || c.profile;
-    if (c.override) return `<b>${p}</b> forced by operator until ${time(c.override.expires_at)} UTC`;
+    if (c.override) return `<b>${p}</b> forced by operator until ${time(c.override.expires_at)} CET`;
     if (c.aftershock_boost) return `<b>${p}</b> · aftershock boost active (10 min after a quake)`;
     const target = { low: "performance", medium: "balanced", high: "eco" }[c.band];
     if (target && target !== c.profile && c.cooldown_remaining_seconds > 0) return `Switching to <b>${PROFILES[target].label}</b> in ${c.cooldown_remaining_seconds} s (cooldown)`;
@@ -522,7 +522,7 @@
       const t = +new Date(s.changed_at);
       if (t < t0 || t > tNow) continue;
       const c = PROFILES[s.to_profile]?.color || "#6b7280";
-      svg += `<g><title>${time(s.changed_at, true)} UTC · ${esc(PROFILES[s.from_profile]?.label || s.from_profile || "start")} → ${esc(PROFILES[s.to_profile]?.label || s.to_profile)} · ${esc(reason(s.reason))}</title>
+      svg += `<g><title>${time(s.changed_at, true)} CET · ${esc(PROFILES[s.from_profile]?.label || s.from_profile || "start")} → ${esc(PROFILES[s.to_profile]?.label || s.to_profile)} · ${esc(reason(s.reason))}</title>
         <line x1="${x(t)}" x2="${x(t)}" y1="${m.t}" y2="${base + 16}" stroke="${c}" stroke-width="1.5" stroke-dasharray="2 3"/>
         <circle cx="${x(t)}" cy="${m.t + 4}" r="5" fill="${c}" stroke="#fff" stroke-width="1.5"/></g>`;
     }
@@ -544,7 +544,7 @@
   function renderChartLegend() {
     setAll(".chart-legend",
       Object.values(PROFILES).map((p) => `<span><i style="background:${p.color}"></i>${p.label}</span>`).join("") +
-      `<span><i style="background:#111827;height:3px"></i>Grid intensity (UTC)</span><span>● Profile switch (hover for reason)</span>`);
+      `<span><i style="background:#111827;height:3px"></i>Grid intensity (CET)</span><span>● Profile switch (hover for reason)</span>`);
   }
 
   /* ---------- lists ---------- */
@@ -555,7 +555,7 @@
     setHTML("switchesOverview", sw.length ? sw.slice(0, 6).map((s) =>
       `<li><span class="time num">${time(s.changed_at)}</span>${profileChip(s.from_profile)}<span class="arrow">→</span>${profileChip(s.to_profile)}<span class="muted nowrap" style="margin-left:auto;font-size:13px">${esc(reason(s.reason))}</span></li>`).join("")
       : `<li class="muted">No switches yet</li>`);
-    setHTML("switchesTable", sw.length ? `<table><thead><tr><th>Time (UTC)</th><th>Change</th><th>Reason</th><th class="r">Grid g/kWh</th><th class="r">Lag</th></tr></thead><tbody>${
+    setHTML("switchesTable", sw.length ? `<table><thead><tr><th>Time (CET)</th><th>Change</th><th>Reason</th><th class="r">Grid g/kWh</th><th class="r">Lag</th></tr></thead><tbody>${
       sw.slice(0, 15).map((s) => `<tr><td class="num">${time(s.changed_at, true)}</td><td class="nowrap">${profileChip(s.from_profile)} <span class="arrow">→</span> ${profileChip(s.to_profile)}</td><td class="nowrap">${esc(reason(s.reason))}</td><td class="r num">${s.carbon_intensity != null ? Math.round(s.carbon_intensity) : "—"}</td><td class="r num">${s.kafka_lag ?? "—"}</td></tr>`).join("")
     }</tbody></table>` : `<div class="empty">No switches yet</div>`);
   }
@@ -662,7 +662,7 @@
         <div class="counter"><b>${count("running")}</b><span>Running</span></div>
         <div class="counter"><b>${count("done")}</b><span>Done</span></div>
         <div class="counter"><b>${added} / ${updated}</b><span>Events added / updated</span></div>
-      </div>${b.length ? `<table><thead><tr><th>Eco period (UTC)</th><th>Status</th><th>Clean slot</th><th class="r">Added</th><th class="r">Updated</th></tr></thead><tbody>${
+      </div>${b.length ? `<table><thead><tr><th>Eco period (CET)</th><th>Status</th><th>Clean slot</th><th class="r">Added</th><th class="r">Updated</th></tr></thead><tbody>${
         b.slice(0, 10).map((p) => `<tr><td class="num">${time(p.period_start, true)} – ${time(p.period_end, true)}</td><td><span class="chip ${statusChip[p.status] || ""}">${esc(cap(p.status))}</span></td><td class="num">${p.scheduled_for ? time(p.scheduled_for) : "—"}</td><td class="r num">${p.events_added ?? 0}</td><td class="r num">${p.events_updated ?? 0}</td></tr>`).join("")
       }</tbody></table>` : `<div class="empty">No eco periods to recheck yet</div>`}`);
   }
@@ -739,7 +739,7 @@
     let rs = "Ingestor unavailable";
     if (ing?.available) {
       rs = ing.running ? `▶ Replaying <b>${esc(CLIPS[ing.clip] || ing.clip)}</b> · ${ing.windows_sent} windows sent`
-        : ing.completed_at ? `Last replay: ${esc(CLIPS[ing.clip] || ing.clip)} · ${ing.windows_sent} windows · finished ${time(ing.completed_at)} UTC`
+        : ing.completed_at ? `Last replay: ${esc(CLIPS[ing.clip] || ing.clip)} · ${ing.windows_sent} windows · finished ${time(ing.completed_at)} CET`
         : "No replay started yet";
       if (ing.last_error) rs += ` · <span class="t-high">${esc(ing.last_error)}</span>`;
     }
@@ -854,7 +854,7 @@
       $("apiBanner").className = `banner${ok ? "" : " show"}`;
       $("apiBanner").textContent = ok ? "" : `Cannot reach the results API (${state.systemError}). Retrying every 4 s…`;
       $("liveDot").className = `dot ${ok ? "ok" : "down"}`;
-      document.querySelectorAll(".updatedText").forEach((el) => (el.textContent = ok ? `Live · updated ${time(new Date().toISOString(), true)} UTC` : "Disconnected"));
+      document.querySelectorAll(".updatedText").forEach((el) => (el.textContent = ok ? `Live · updated ${time(new Date().toISOString(), true)} CET` : "Disconnected"));
       renderAll(false);
     } finally { busy = false; }
   }
