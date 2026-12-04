@@ -74,11 +74,8 @@ def test_operator_page_and_carbon_report(monkeypatch):
     assert report["actual"]["recall_pct"] == 100
     assert report["baselines"]["always_performance"]["recall_pct"] == 0
     assert report["baselines"]["always_eco"]["recall_pct"] is None
-    assert report["savings_vs_always_performance"]["emissions_pct"] == 50
     assert report["quiet_experiments"] == [quiet]
     assert report["recovery_experiments"] == [recovery]
-    other_clip = build_carbon_report(events, backfills, [measured, dict(baseline, clip="tyrol")])
-    assert other_clip["savings_vs_always_performance"]["emissions_pct"] is None
 
     monkeypatch.setattr(api, "fetch_rows", Mock(side_effect=[events, backfills]))
     monkeypatch.setattr(api, "read_replay_results", Mock(return_value=[]))

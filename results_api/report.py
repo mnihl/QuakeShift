@@ -131,7 +131,6 @@ def _summarize_quiet(quiet_runs):
             "picker_emissions_pct": _pct_reduction(perf.get("picker_emissions_gco2e"), ca.get("picker_emissions_gco2e")),
             "dirty_picker_emissions_pct": _pct_reduction(perf.get("dirty_picker_gco2e"), ca.get("dirty_picker_gco2e")),
             "cost_pct": _pct_reduction(perf.get("estimated_cost_eur"), ca.get("estimated_cost_eur")),
-            "host_emissions_pct": _pct_reduction(perf.get("host_emissions_gco2e"), ca.get("host_emissions_gco2e")),
         },
     }
 
@@ -162,27 +161,12 @@ def build_carbon_report(events, backfill_periods, measurements, *, measured_host
     quiet_runs = [row for row in measurements if not row["reference_count"]]
     recovery_runs = [row for row in measurements if row.get("study") == "backfill_recovery"]
     totals = {key: summarize([row for row in earthquake_runs if row["mode"] == mode]) for key, mode in MODES.items()}
-    actual, performance = totals["actual"], totals["always_performance"]
-    comparable = bool(actual["clips"]) and actual["clips"] == performance["clips"]
-
-    def difference(field):
-        if comparable and actual[field] is not None and performance[field] is not None:
-            return round(performance[field] - actual[field], 7)
-        return None
-
-    emissions = difference("emissions_gco2e")
-    performance_emissions = performance["emissions_gco2e"]
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "observed_hours": round(sum(row["observation_s"] for row in earthquake_runs if row["mode"] == "carbon_aware") / 3600, 4),
         "measured_host_kwh": measured_host_kwh,
-        "actual": actual,
+        "actual": totals["actual"],
         "baselines": {key: totals[key] for key in ("always_performance", "always_eco")},
-        "savings_vs_always_performance": {
-            "emissions_gco2e": emissions,
-            "emissions_pct": round(100 * emissions / performance_emissions, 1) if emissions is not None and performance_emissions else None,
-            "estimated_cost_eur": difference("estimated_cost_eur"),
-        },
         "experiments": earthquake_runs,
         "earthquake_summary": [_normalize_run(row) for row in earthquake_runs],
         "quiet_experiments": quiet_runs,

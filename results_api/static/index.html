@@ -690,7 +690,7 @@
         <div class="row cols-3">
           <div class="card"><div class="kpi-label">Picker emissions</div><div class="big-stat num">−${sav.picker_emissions_pct}%</div><div class="kpi-sub">vs always-performance</div></div>
           <div class="card"><div class="kpi-label">Picker emissions while the grid is dirty</div><div class="big-stat num">−${sav.dirty_picker_emissions_pct}%</div><div class="kpi-sub">work moved to cleaner hours</div></div>
-          <div class="card"><div class="kpi-label">Estimated compute cost</div><div class="big-stat num">−${sav.cost_pct}%</div><div class="kpi-sub">whole laptop emissions −${sav.host_emissions_pct}%</div></div>
+          <div class="card"><div class="kpi-label">Estimated compute cost</div><div class="big-stat num">−${sav.cost_pct}%</div><div class="kpi-sub">vs always-performance</div></div>
         </div>
         <div class="card"><div class="card-head"><h2>Picker emissions per station-hour</h2></div>
           <table>${bars}</table>
@@ -705,7 +705,7 @@
         <td class="r num">${sig(e.picker_mwh_per_station_hour)}</td><td class="r num">${sig(e.host_gco2e_per_station_hour)}</td>
         <td class="r num">${e.backfill_windows ?? "—"}</td></tr>`).join("");
       html += `<h2 class="section-title">During earthquakes</h2>
-        <p class="section-sub">After a quake the controller switches to Performance for 10 minutes and backfill rechecks Eco periods. This spends a little more energy to keep detection quality: every mode found the earthquake within the 60 s target.</p>
+        <p class="section-sub">After a quake the controller switches to Performance for 10 minutes and backfill rechecks Eco periods. On these short recordings this uses more picker energy than always-performance, in exchange for detection quality: every mode found the earthquake within the 60 s target.</p>
         <div class="card"><table><thead><tr><th>Recording</th><th>Mode</th><th class="r">Recall</th><th class="r">Precision</th><th class="r">Time to save (p95)</th><th class="r">Picker mWh / station-h</th><th class="r">Laptop gCO₂e / station-h</th><th class="r">Backfill windows</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     }
     const rec = r.recovery_experiments || [];
