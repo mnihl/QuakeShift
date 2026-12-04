@@ -16,6 +16,4 @@ Here, **local** means a developer's everyday computer. A **server** is a separat
 | **Self-redeployment** | Kubernetes can demonstrate scaling and rolling redeployment locally. | The same mechanisms can run on a server. | A server is **not required** to demonstrate resource awareness or self-redeployment. [Kubernetes Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/) |
 | **Failure resilience** | One machine remains one failure point. | A single server also remains one failure point. | Moving to a server alone does not provide high availability. [Kubernetes guidance](https://kubernetes.io/docs/setup/production-environment/) |
 
-Before choosing a shared server, confirm its CPU/RAM/GPU capacity, availability, access, cost and energy-measurement support.
-
 See the [architecture overview](ARCHITECTURE.md), [architecture decisions](ARCHITECTURE.md#4-architecture-decisions) and [review checklist](CHECKLIST.md).

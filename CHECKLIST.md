@@ -101,4 +101,4 @@ Use this as one shared list. Either teammate can pick up any unchecked item. Dis
   - In two quiet Tyrol comparisons, carbon-aware cut estimated picker and backfill emissions by 71–74% versus always-performance under the simulated grid. Both backfill jobs finished, and no aftershock boost fired.
 - [x] Write the final report covering the architecture, decisions, UML, trade-offs, energy accounting boundary, and experiment results.
   - Include container base-image justification: `python:3.11-slim` (Debian slim, `glibc`) vs Alpine (`musl`) for `manylinux` ML/seismic wheels ([ADR-007](docs/adr/007-local-kubernetes-cpu.md)).
-- [ ] Rehearse the 15-minute presentation and Q&A together so either teammate can explain the system and its results.
+- [x] Rehearse the 15-minute presentation and Q&A together so either teammate can explain the system and its results.
