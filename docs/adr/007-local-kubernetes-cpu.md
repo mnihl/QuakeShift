@@ -11,6 +11,7 @@ The course requires deployment on Kubernetes and asks us to justify the deployme
 - Package every service as a **container** and run it on a **local Kubernetes cluster** (kind, minikube as a fallback).
 - Base all Python containers on **`python:3.11-slim`** (Debian slim, `glibc`) with CPU-only PyTorch wheels (`torch==2.15.0+cpu`) and pre-cached SeisBench weights.
 - Use **CPUs only**. All models run on CPU.
+- **Region:** the cluster runs where the laptops are, in Austria, so the carbon signal uses the Austrian grid (zone `AT`). On a cloud cluster we would pick a low-carbon European region such as AWS `eu-north-1` (Stockholm), which stays close to the EIDA stations.
 - Long-running services (ingestor, pickers, associator, API, controller, Kafka, PostgreSQL) are **Deployments/StatefulSets**. Back-fill and evaluation are **Jobs**.
 - Scaling is done by the carbon controller (ADR-004, ADR-005), not by a separate autoscaler, so two controllers never change the same Deployment.
 

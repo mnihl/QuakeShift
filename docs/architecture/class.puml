@@ -54,6 +54,18 @@ class BackfillPeriod {
   + status: BackfillStatus
 }
 
+class CarbonController <<service>> {
+  + current_profile: Profile
+  + eco_started_at: Timestamp [0..1]
+  + reconcile_once()
+  + switch_profile(to_profile: Profile, replicas: Integer): Boolean
+  + reconcile_backfill()
+}
+
+class Associator <<service>> {
+  + handle_pick(pick: Pick)
+}
+
 enum Profile <<enumeration>> {
   eco
   balanced
@@ -82,8 +94,10 @@ enum BackfillStatus <<enumeration>> {
 WaveformWindow "1" -right- "0..*" Pick : window_id
 Pick "3..*" -right- "0..1" Event : evidence
 BackfillPeriod "0..1" -up- "0..*" Pick : backfill_period_id
-
-Event -[hidden]down- ProfileChange
+Associator ..> Pick : reads
+Associator ..> Event : inserts or merges
+CarbonController ..> ProfileChange : records
+CarbonController ..> BackfillPeriod : creates and schedules
 BackfillPeriod -[hidden]down- Profile
 Profile -[hidden]right- Phase
 Phase -[hidden]right- DetectionSource

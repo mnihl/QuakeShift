@@ -1,0 +1,26 @@
+@startuml seq-detect
+!include style.iuml
+!include seq-style.iuml
+
+participant Ingestor
+participant Kafka
+participant "Live picker" as Picker
+participant Associator
+database PostgreSQL as DB
+
+loop Every 10 s per station
+  Ingestor -> Kafka : publish 60 s waveform window
+end
+Picker -> Kafka : poll waveform window
+Kafka --> Picker : window
+Picker -> Picker : find P and S arrivals with the active profile\n(eco, balanced or performance)
+Picker -> Kafka : publish picks, then commit window offset
+Associator -> Kafka : poll picks
+Kafka --> Associator : picks
+Associator -> DB : save pending picks
+opt P picks from at least three stations within 10 s
+  Associator -> DB : insert the event with its live latency\n(or merge into an overlapping event)
+end
+DB --> Associator : commit acknowledged
+Associator -> Kafka : commit pick offset
+@enduml

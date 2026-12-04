@@ -91,6 +91,10 @@ A dashed «use» arrow points from a component to something it depends on. For e
 
 ### Behaviour
 
+**Detect an earthquake (UC1)**
+
+![Detect an earthquake](docs/architecture/seq-detect.svg)
+
 **Carbon-aware profile switch (UC2)**
 
 ![Profile switch](docs/architecture/seq-mode-switch.svg)
@@ -103,7 +107,7 @@ A dashed «use» arrow points from a component to something it depends on. For e
 
 ![Kafka redelivery and duplicate handling](docs/architecture/seq-redelivery.svg)
 
-### Data model
+### Data model and services
 
 ![QuakeShift class diagram](docs/architecture/class.svg)
 
@@ -124,7 +128,7 @@ A dashed «use» arrow points from a component to something it depends on. For e
 
 ### Carbon metrics
 
-CodeCarbon runs in machine mode on the laptop, outside Kubernetes. Its CPU, GPU and RAM estimate includes other activity on the host. We estimate the picker and backfill share using their CPU time from cAdvisor divided by the host's busy CPU time. The replay report multiplies each interval's energy by its simulated grid intensity and adds the results. Report host and estimated picker figures separately. [Energy accounting](docs/adr/008-measurement-and-monitoring.md)
+CodeCarbon runs in machine mode on the laptop, outside Kubernetes. Its CPU, GPU and RAM estimate includes other activity on the host. We estimate the picker and backfill share using their CPU time from cAdvisor divided by the host's busy CPU time. The replay report multiplies each interval's energy by its simulated grid intensity and adds the results. Report host and estimated picker figures separately. [Energy accounting](docs/adr/008-measurement-and-monitoring.md) · [Measured results](RESULTS.md)
 
 ## 4. Architecture decisions
 

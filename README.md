@@ -6,7 +6,7 @@ QuakeShift is a **carbon-aware earthquake detection system** for *AI Architectur
 
 **Current status.** Recordings flow end-to-end through local Kubernetes (`ingestor → Kafka → picker → Kafka → associator → PostgreSQL → results-api`). [Project checklist](CHECKLIST.md)
 
-The planned pipeline uses **CPU-only containers on local Kubernetes (`kind`)** and pretrained models.
+The pipeline uses **CPU-only containers on local Kubernetes (`kind`)** and pretrained models.
 
 `GEOFON replay → ingestor → Kafka → picker → Kafka → associator → PostgreSQL → results API`
 
@@ -215,6 +215,7 @@ Check status (`http://localhost:8002/status`), apply a manual override (`POST /o
 - [Architecture](ARCHITECTURE.md): specification, use cases, components, sequence, data model, and deployment diagrams
 - [Architecture decisions (ADRs)](ARCHITECTURE.md#4-architecture-decisions): design choices, alternatives, and sustainability trade-offs
 - [Diagram editing guide](docs/architecture/README.md): Draw.io and PlantUML sources and export instructions
+- [Results](RESULTS.md): measured requirements, carbon per station-hour (SCI) and limitations
 - [Local vs server deployment](DEPLOYMENT_COMPARISON.md): deployment trade-offs and the local-first rationale
 
 ## Team members

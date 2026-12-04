@@ -6,6 +6,7 @@
 | Component diagram | [components.drawio](components.drawio) | [components.png](components.png) |
 | Data model | [class.puml](class.puml) | [class.svg](class.svg) |
 | Deployment | [deployment.puml](deployment.puml) | [deployment.svg](deployment.svg) |
+| Earthquake detection | [seq-detect.puml](seq-detect.puml) | [seq-detect.svg](seq-detect.svg) |
 | Profile switching | [seq-mode-switch.puml](seq-mode-switch.puml) | [seq-mode-switch.svg](seq-mode-switch.svg) |
 | Backfill | [seq-backfill.puml](seq-backfill.puml) | [seq-backfill.svg](seq-backfill.svg) |
 | Picker restart and redelivery | [seq-redelivery.puml](seq-redelivery.puml) | [seq-redelivery.svg](seq-redelivery.svg) |

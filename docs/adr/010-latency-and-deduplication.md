@@ -1,6 +1,10 @@
-# ADR-010 — Live timing and duplicate handling
+# ADR-010: Live timing and duplicate handling
 
-**Accepted · UC1, UC3**
+**Status:** Accepted · **Use cases:** UC1, UC3
+
+## Context
+
+N1 needs a clear start and end point for the 60-second target. Kafka delivers at least once, and live pickers and backfill can report the same earthquake, so the pipeline must not save it twice.
 
 ## Decision
 
@@ -10,12 +14,19 @@ Kafka can deliver a message again, so consumers confirm it after saving their ou
 
 ## Alternatives
 
-- Starting at the third station or at ingestion would tell us less about the full delay seen by an operator.
-- Requiring shared stations can split one quake into two results when eco and back-fill use different stations.
-- Rounded time buckets can split a detection at a bucket boundary. Adding a region to the match makes sense if we later run several regions together.
+| Option | Why not |
+| --- | --- |
+| Start the timer at the third station or at ingestion | Tells us less about the full delay seen by an operator. |
+| Match events by shared stations | Can split one quake into two results when eco and back-fill use different stations. |
+| Match events by rounded time buckets | Can split a detection at a bucket boundary. Adding a region to the match makes sense if we later run several regions together. |
 
-## Trade-offs
+## Consequences
 
-The live timer includes the wait for waves to reach more stations. The time-only duplicate rule can join separate quakes if their padded time ranges overlap. We use one regional replay per result set, and test redelivery and back-fill against both clips.
+- ✅ One event per earthquake, even after redelivery or backfill.
+- ✅ The live timer matches the delay an operator sees.
+- ❌ The live timer includes the wait for waves to reach more stations.
+- ❌ The time-only rule can join separate quakes if their padded ranges overlap. We use one regional replay per result set and test redelivery and back-fill against both clips.
 
-Recording live and back-fill timing separately lets us compare energy use and how long each mode takes to report an earthquake.
+## Sustainability
+
+Recording live and back-fill timing separately lets us compare energy use with how long each mode takes to report an earthquake.

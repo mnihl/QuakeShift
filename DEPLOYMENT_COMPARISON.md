@@ -1,6 +1,6 @@
 # QuakeShift: local versus server deployment
 
-**Recommendation:** develop locally first, then use a shared server for integration and longer experiments if suitable hardware is readily available. Keep deployment configuration portable between environments. Compare processing modes using the same controlled hardware and recordings. This recommendation remains subject to team review and hardware availability.
+**Recommendation:** develop locally first, then use a shared server for integration and longer experiments if suitable hardware is readily available. Keep deployment configuration portable between environments. Compare processing modes using the same controlled hardware and recordings.
 
 Here, **local** means a developer's everyday computer. A **server** is a separate shared machine: university hardware, a home server or a rented virtual machine (VM).
 
