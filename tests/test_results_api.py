@@ -176,3 +176,31 @@ def test_system_status_and_timeline_handle_unavailable_services(monkeypatch):
     assert timeline["availability"]["database"] is False
     assert timeline["availability"]["prometheus"] is False
     assert timeline["thresholds"]["low_max_gco2_kwh"] == 150.0
+
+
+def test_demo_clear_events_truncates_events_and_association_picks(monkeypatch):
+    executed = []
+
+    class FakeConn:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def execute(self, sql):
+            executed.append(sql)
+            return Mock(fetchone=Mock(return_value=(3,)))
+
+    monkeypatch.setattr(api.psycopg, "connect", Mock(return_value=FakeConn()))
+    wake = Mock(return_value=(True, 200, {}))
+    monkeypatch.setattr(api, "_http_json", wake)
+
+    assert api.demo_clear_events() == {"cleared_events": 3}
+    assert any("TRUNCATE TABLE events, association_picks RESTART IDENTITY" in sql for sql in executed)
+    assert wake.call_args.args[:2] == ("POST", "http://carbon-controller.quakeshift.svc:8002/reconcile")
+
+    monkeypatch.setattr(api.psycopg, "connect", Mock(side_effect=api.psycopg.OperationalError("down")))
+    with pytest.raises(HTTPException) as err:
+        api.demo_clear_events()
+    assert err.value.status_code == 503

@@ -298,6 +298,10 @@
           <div class="card-head" style="margin-bottom:0"><h2>Replay a recording</h2></div>
           <div style="display:flex;gap:8px"><select class="input clip-select" style="flex:1"></select><button class="btn primary" data-action="replay">Start replay</button></div>
           <div class="status-line replay-status"></div>
+          <div class="btn-row" style="align-items:center">
+            <button class="btn danger" type="button" data-action="clear-events">Clear saved earthquakes</button>
+            <span class="note">Clears saved events so a repeat replay records a fresh detection.</span>
+          </div>
           <p class="note" style="margin:0">Windows arrive at the original speed; the first ones need about 60 s of buffering.</p>
         </div>
       </div>
@@ -656,7 +660,7 @@
     if (!b) { setHTML("backfillBody", unavailable("Backfill queue", state.backfillsError)); return; }
     const count = (st) => b.filter((p) => p.status === st).length;
     const added = b.reduce((a, p) => a + (p.events_added || 0), 0), updated = b.reduce((a, p) => a + (p.events_updated || 0), 0);
-    const statusChip = { pending: "medium", scheduled: "balanced", running: "performance", done: "low" };
+    const statusChip = { pending: "medium", scheduled: "balanced", running: "performance", done: "low", failed: "high" };
     setHTML("backfillBody", `<div class="counters">
         <div class="counter"><b>${count("pending") + count("scheduled")}</b><span>Waiting for clean grid</span></div>
         <div class="counter"><b>${count("running")}</b><span>Running</span></div>
@@ -783,6 +787,14 @@
       const clip = a.parentElement.querySelector(".clip-select")?.value;
       try { await api("/demo/replay", { method: "POST", body: JSON.stringify({ clip }) }); toast(`Replay of ${CLIPS[clip] || clip} started. First windows arrive in about 60 s.`); refresh(true); }
       catch (e) { toast(`Could not start the replay: ${e.message}`, true); }
+    }
+    if (act === "clear-events") {
+      try {
+        const res = await api("/demo/clear-events", { method: "POST" });
+        state.selectedId = null; state.detail = null;
+        toast(`Cleared ${res.cleared_events ?? 0} saved earthquake${res.cleared_events === 1 ? "" : "s"}. Ready for a fresh replay.`);
+        refresh(true);
+      } catch (e) { toast(`Could not clear earthquakes: ${e.message}`, true); }
     }
     if (act === "clear-override") {
       try { await api("/controller/override", { method: "DELETE" }); toast("Override cleared. Back to automatic switching."); refresh(true); }

@@ -712,6 +712,19 @@ async def demo_trigger_replay(request: FastAPIRequest):
     return payload
 
 
+@app.post("/demo/clear-events")
+def demo_clear_events():
+    dsn = os.environ.get("POSTGRES_DSN", "postgresql://quakeshift:quakeshift@localhost:5432/quakeshift")
+    try:
+        with psycopg.connect(dsn, autocommit=True, connect_timeout=3) as connection:
+            deleted = connection.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+            connection.execute("TRUNCATE TABLE events, association_picks RESTART IDENTITY")
+    except (psycopg.OperationalError, UndefinedTable) as error:
+        raise HTTPException(status_code=503, detail="Results database is unavailable") from error
+    _http_json("POST", f"{_service_urls()['controller']}/reconcile", body=b"{}", timeout=3.0)
+    return {"cleared_events": int(deleted)}
+
+
 @app.get("/controller/status")
 def controller_status():
     return proxy_controller("GET", "/status")
