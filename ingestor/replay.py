@@ -4,6 +4,7 @@ import argparse
 from collections import Counter
 from pathlib import Path
 
+import numpy as np
 from obspy import UTCDateTime, read
 
 from scripts.download_replay import CLIPS
@@ -52,6 +53,24 @@ def replay_windows(clip_name):
                 "window_end": window_end,
                 "channels": {axis: samples[first:last].tolist() for axis, samples in channels.items()},
             }
+
+
+def clip_preview(clip_name, points_per_second=4):
+    """Vertical ground motion per station for the console: drift removed, a few points per second."""
+    clip = CLIPS[clip_name]
+    start = UTCDateTime(clip["start_time"])
+    stream = read(str(RAW_DATA / clip["filename"]), format="MSEED").select(network=clip["network"], location="", channel="HHZ")
+    stream.trim(start, UTCDateTime(clip["end_time"]) - 1 / SAMPLE_RATE_HZ)
+    stream.detrend("demean")
+    stream.taper(0.01)
+    stream.filter("highpass", freq=1.0)
+    step = SAMPLE_RATE_HZ // points_per_second
+    preview = {}
+    for trace in stream:
+        if trace.stats.station in clip["stations"]:
+            data = trace.data[: len(trace.data) // step * step].reshape(-1, step)
+            preview[f"{clip['network']}.{trace.stats.station}"] = data[np.arange(len(data)), np.abs(data).argmax(axis=1)].round(1).tolist()
+    return preview
 
 
 def main():

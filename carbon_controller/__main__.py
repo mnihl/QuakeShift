@@ -387,7 +387,13 @@ def _reconcile_loop(stop_event: threading.Event, interval_s: float) -> None:
             controller.reconcile_once()
         except Exception as error:
             _log(controller.current_profile, "reconcile_error", error=str(error))
-        wake_event.wait(interval_s)
+        # Check again as soon as the cooldown ends, so a waiting switch starts at 0 s.
+        wait_s = interval_s
+        if controller.last_switch_at is not None:
+            left = controller.thresholds.cooldown_seconds - (datetime.now(timezone.utc) - controller.last_switch_at).total_seconds()
+            if left > 0:
+                wait_s = min(interval_s, left + 1)
+        wake_event.wait(wait_s)
 
 
 if __name__ == "__main__":

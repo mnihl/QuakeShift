@@ -1,6 +1,6 @@
 {
   "zone": "AT",
-  "step_seconds": 60,
+  "step_seconds": 300,
   "points": [
     {"intensity_gco2_kwh": 110.0, "label": "clean-morning"},
     {"intensity_gco2_kwh": 220.0, "label": "medium-midday"},

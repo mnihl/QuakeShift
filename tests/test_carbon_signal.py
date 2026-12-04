@@ -16,11 +16,12 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 def test_scenario_cycles_through_low_medium_high_and_forecast():
     scenario = signal.load_scenario()
     now = datetime(2026, 11, 29, 12, 0, tzinfo=timezone.utc)
+    step = scenario["step_seconds"]
 
     low = signal.scenario_reading(scenario, now=now, elapsed_s=0)
-    med = signal.scenario_reading(scenario, now=now, elapsed_s=60)
-    high = signal.scenario_reading(scenario, now=now, elapsed_s=120)
-    wrapped = signal.scenario_reading(scenario, now=now, elapsed_s=360)
+    med = signal.scenario_reading(scenario, now=now, elapsed_s=step)
+    high = signal.scenario_reading(scenario, now=now, elapsed_s=2 * step)
+    wrapped = signal.scenario_reading(scenario, now=now, elapsed_s=6 * step)
 
     assert (low["band"], med["band"], high["band"]) == ("low", "medium", "high")
     assert wrapped["intensity_gco2_kwh"] == low["intensity_gco2_kwh"]

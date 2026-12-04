@@ -113,8 +113,12 @@
     .stage { position: relative; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
     .stage + .stage::before { content: ""; position: absolute; left: -24px; top: 50%; width: 20px; height: 2px; background: #d1d5db; }
     .stage + .stage::after { content: ""; position: absolute; left: -8px; top: calc(50% - 4px); border: 5px solid transparent; border-left-color: #d1d5db; }
-    .stage.flowing + .stage::before { background: var(--low); } .stage.flowing + .stage::after { border-left-color: var(--low); }
+    .stage.flowing { border-color: var(--low); }
+    .stage.flowing + .stage::before { background: repeating-linear-gradient(90deg, var(--low) 0 6px, transparent 6px 10px); background-size: 10px 2px; animation: flow .6s linear infinite; }
+    .stage.flowing + .stage::after { border-left-color: var(--low); }
+    @keyframes flow { to { background-position: 10px 0; } }
     .stage-name { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+    .stage-hint { font-size: 12px; color: var(--muted); }
     .stage-val { font-size: 14px; color: var(--muted); margin-top: 2px; }
     .stage.active-picker { border-color: var(--accent); box-shadow: 0 0 0 3px #dbeafe; }
 
@@ -147,6 +151,25 @@
     .counter { background: var(--soft); border-radius: 8px; padding: 10px 12px; }
     .counter b { display: block; font-size: 22px; }
     .counter span { font-size: 12px; color: var(--muted); }
+
+    /* Live replay */
+    .live-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .live-badge { display: inline-flex; align-items: center; gap: 6px; background: #fee2e2; color: #b91c1c; font-weight: 700; font-size: 12px; padding: 2px 10px; border-radius: 999px; }
+    .live-badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #dc2626; animation: blink 1s infinite; }
+    @keyframes blink { 50% { opacity: .2; } }
+    .progress { flex: 1; height: 8px; background: var(--soft); border-radius: 4px; overflow: hidden; }
+    .progress > i { display: block; height: 100%; background: var(--accent); transition: width 1s linear; }
+    .live-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+    .step { background: var(--soft); border-radius: 8px; padding: 8px 10px; font-size: 13px; color: var(--muted); }
+    .step b { display: block; color: var(--text); font-size: 14px; }
+    .step.now { background: #eff6ff; outline: 2px solid var(--accent); }
+    .step.done { background: #dcfce7; } .step.done b { color: #15803d; }
+    .quake-banner { background: #dc2626; color: #fff; border-radius: 10px; padding: 12px 16px; font-size: 20px; font-weight: 700; margin-bottom: 12px; animation: pop .5s ease-out; }
+    .quake-banner span { display: block; font-size: 14px; font-weight: 500; opacity: .92; }
+    @keyframes pop { from { transform: scale(.95); opacity: 0; } }
+    .step-title { font-weight: 600; margin-bottom: 8px; }
+    @media (max-width: 1100px) { .live-grid, .steps { grid-template-columns: minmax(0, 1fr); } }
 
     .toast { position: fixed; right: 24px; bottom: 24px; max-width: 420px; background: #111827; color: #fff; padding: 12px 16px; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.2); opacity: 0; transform: translateY(8px); transition: .2s; pointer-events: none; z-index: 10; }
     .toast.show { opacity: 1; transform: none; }
@@ -189,41 +212,49 @@
         <div class="card" id="kpiQuakes"></div>
         <div class="card" id="kpiSavings"></div>
       </div>
+      <div class="row cols-main">
+        <div class="card">
+          <div class="card-head"><h2>Live replay</h2><span id="liveTag"></span></div>
+          <div id="liveBody"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Run the demo</h2><a href="#controls">All controls →</a></div>
+          <div class="stack">
+            <div>
+              <div class="step-title">① Set the grid (simulated)</div>
+              <div class="grid-btns band-buttons"></div>
+            </div>
+            <div class="controller-state status-line"></div>
+            <div>
+              <div class="step-title">② Play a real earthquake recording</div>
+              <div style="display:flex;gap:8px"><select class="input clip-select" style="flex:1"></select><button class="btn primary" data-action="replay">Start</button></div>
+              <button class="btn danger" type="button" data-action="clear-events" style="margin-top:8px">Clear saved earthquakes</button>
+            </div>
+            <div>
+              <div class="step-title">③ Watch the live replay</div>
+              <div class="note">The recording plays in real time. After about 1–2 minutes three stations detect the earthquake and it is saved.</div>
+            </div>
+          </div>
+        </div>
+      </div>
       <div class="card" style="margin-bottom:16px">
         <div class="card-head"><h2>Detection pipeline</h2><span class="muted" id="flowText" style="font-size:14px"></span></div>
         <div class="pipeline" id="pipeline"></div>
       </div>
       <div class="row cols-main">
         <div class="card">
-          <div class="card-head"><h2>Grid carbon intensity &amp; active profile · last 30 min</h2><a href="#carbon">Details →</a></div>
+          <div class="card-head"><h2>Grid carbon &amp; detection mode · last 30 min</h2><a href="#carbon">Details →</a></div>
           <div class="chart" id="chartOverview"></div>
           <div class="legend chart-legend"></div>
         </div>
         <div class="card">
-          <div class="card-head"><h2>Live demo</h2><a href="#controls">All controls →</a></div>
-          <div class="stack">
-            <div>
-              <div class="note" style="margin-bottom:8px">Set the simulated grid</div>
-              <div class="grid-btns band-buttons"></div>
-            </div>
-            <div class="controller-state status-line"></div>
-            <div>
-              <div class="note" style="margin-bottom:8px">Replay a recorded earthquake</div>
-              <div style="display:flex;gap:8px"><select class="input clip-select" style="flex:1"></select><button class="btn primary" data-action="replay">Start</button></div>
-              <div class="note replay-status" style="margin-top:6px"></div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="row cols-main">
-        <div class="card">
-          <div class="card-head"><h2>Latest earthquakes</h2><a href="#earthquakes">View all →</a></div>
-          <div id="eventsOverview"></div>
-        </div>
-        <div class="card">
-          <div class="card-head"><h2>Recent profile switches</h2><a href="#carbon">View all →</a></div>
+          <div class="card-head"><h2>Recent mode switches</h2><a href="#carbon">View all →</a></div>
           <ul class="list" id="switchesOverview"></ul>
         </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Latest earthquakes</h2><a href="#earthquakes">View all →</a></div>
+        <div id="eventsOverview"></div>
       </div>
     </section>
 
@@ -334,9 +365,9 @@
 <script>
   const $ = (id) => document.getElementById(id);
   const PROFILES = {
-    eco: { label: "Eco", color: "#0d9488", model: "STA/LTA + PhaseNet on core stations" },
-    balanced: { label: "Balanced", color: "#2563eb", model: "PhaseNet on all stations" },
-    performance: { label: "Performance", color: "#7c3aed", model: "EQTransformer on all stations" },
+    eco: { label: "Eco", color: "#0d9488", model: "STA/LTA + PhaseNet on core stations", desc: "Cheapest: about 70–80 % less picker energy than Performance" },
+    balanced: { label: "Balanced", color: "#2563eb", model: "PhaseNet on all stations", desc: "Middle option" },
+    performance: { label: "Performance", color: "#7c3aed", model: "EQTransformer on all stations", desc: "Best AI model, uses the most energy" },
   };
   const MODES = {
     carbon_aware: "Carbon-aware", always_performance: "Always performance",
@@ -440,7 +471,7 @@
     if (c.aftershock_boost) return `<b>${p}</b> · aftershock boost active (10 min after a quake)`;
     const target = { low: "performance", medium: "balanced", high: "eco" }[c.band];
     if (target && target !== c.profile && c.cooldown_remaining_seconds > 0) return `Switching to <b>${PROFILES[target].label}</b> in ${c.cooldown_remaining_seconds} s (cooldown)`;
-    if (target && target !== c.profile) return `Switching to <b>${PROFILES[target].label}</b>…`;
+    if (target && target !== c.profile) return `Starting the <b>${PROFILES[target].label}</b> picker… <b>${p}</b> keeps running until it is ready (10–60 s)`;
     return `<b>${p}</b> matches the ${c.band || "current"} carbon band`;
   }
 
@@ -453,12 +484,12 @@
          <div class="kpi-sub">${bandChip(g.band)} ${g.source === "scenario" ? "Simulated" : "Live proxy"} · ${esc(g.zone || "")}${state.demo?.signal?.pinned_intensity_gco2_kwh != null ? " · held for demo" : ""}</div>`
       : `<div class="kpi-label">Grid carbon intensity</div><div class="kpi-value muted">—</div><div class="kpi-sub">Carbon signal unavailable</div>`);
     setHTML("kpiProfile", c
-      ? `<div class="kpi-label">Active profile</div>
+      ? `<div class="kpi-label">Detection mode</div>
          <div class="kpi-value t-${esc(c.profile)}">${esc(PROFILES[c.profile]?.label || c.profile)}<span class="kpi-unit">× ${c.replicas} pod${c.replicas === 1 ? "" : "s"}</span></div>
-         <div class="kpi-sub">${esc(PROFILES[c.profile]?.model || "")}</div>`
-      : `<div class="kpi-label">Active profile</div><div class="kpi-value muted">—</div><div class="kpi-sub">Controller unavailable</div>`);
+         <div class="kpi-sub">${esc(PROFILES[c.profile]?.desc || "")}<br>${esc(PROFILES[c.profile]?.model || "")}</div>`
+      : `<div class="kpi-label">Detection mode</div><div class="kpi-value muted">—</div><div class="kpi-sub">Controller unavailable</div>`);
     const evs = state.events;
-    const last = evs?.[0];
+    const last = evs?.reduce((a, e) => (!a || e.created_at > a.created_at ? e : a), null);
     setHTML("kpiQuakes", evs
       ? `<div class="kpi-label">Earthquakes detected</div>
          <div class="kpi-value num">${evs.length}</div>
@@ -468,7 +499,7 @@
     setHTML("kpiSavings", sav?.picker_emissions_pct != null
       ? `<div class="kpi-label">Picker emissions saved</div>
          <div class="kpi-value num kpi-good">−${sav.picker_emissions_pct.toFixed(1)}%</div>
-         <div class="kpi-sub">Quiet monitoring vs always-performance · <a href="#results">Results</a></div>`
+         <div class="kpi-sub">Saved test runs, not live · vs always-performance · <a href="#results">Results</a></div>`
       : `<div class="kpi-label">Picker emissions saved</div><div class="kpi-value muted">—</div><div class="kpi-sub">Report unavailable</div>`);
     setAll(".controller-state", controllerLine(c));
   }
@@ -477,19 +508,106 @@
     const p = state.system?.pipeline;
     if (!p) { setHTML("pipeline", unavailable("Pipeline status")); return; }
     const st = p.stages || {};
-    const stage = (key, name, val, extra = "") => {
+    const stage = (key, name, hint, val, extra = "") => {
       const s = st[key] || {};
-      return `<div class="stage ${s.flowing ? "flowing" : ""} ${extra}"><div class="stage-name"><span class="dot ${s.reachable ? "ok" : "down"}"></span>${name}</div><div class="stage-val">${val}</div></div>`;
+      return `<div class="stage ${s.flowing ? "flowing" : ""} ${extra}"><div class="stage-name"><span class="dot ${s.reachable ? "ok" : "down"}"></span>${name}</div><div class="stage-hint">${hint}</div><div class="stage-val">${val}</div></div>`;
     };
     const ing = st.ingestor || {};
     setHTML("pipeline",
-      stage("ingestor", "Ingestor", ing.running ? `Replaying ${esc(CLIPS[ing.clip] || ing.clip)}` : `Idle · ${ing.windows_total ?? 0} windows sent`) +
-      stage("kafka", "Kafka", `Lag ${st.kafka?.lag ?? "—"} messages`) +
-      stage("picker", "Picker", `${profileChip(p.active_profile)} × ${p.replicas ?? 0}`, "active-picker") +
-      stage("associator", "Associator", `${st.associator?.pending_picks ?? 0} picks waiting`) +
-      stage("database", "PostgreSQL", `${st.database?.events_count ?? 0} earthquake${st.database?.events_count === 1 ? "" : "s"} saved`));
+      stage("ingestor", "Ingestor", "plays the recording", ing.running ? `Replaying ${esc(CLIPS[ing.clip] || ing.clip)}` : `Idle · ${ing.windows_total ?? 0} windows sent`) +
+      stage("kafka", "Kafka", "message queue", `Lag ${st.kafka?.lag ?? "—"} messages`) +
+      stage("picker", "Picker", "AI finds P and S waves", `${profileChip(p.active_profile)} × ${p.replicas ?? 0}`, "active-picker") +
+      stage("associator", "Associator", "waits for 3 stations", `${st.associator?.pending_picks ?? 0} picks waiting`) +
+      stage("database", "PostgreSQL", "saved earthquakes", `${st.database?.events_count ?? 0} earthquake${st.database?.events_count === 1 ? "" : "s"} saved`));
     $("flowText").textContent = p.flowing ? "● Data flowing" : "Idle — waiting for waveforms";
     $("flowText").style.color = p.flowing ? "var(--low)" : "";
+  }
+
+  /* ---------- live replay ---------- */
+  const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  function replayInfo() {
+    const ing = state.demo?.ingestor;
+    if (!ing?.available || !ing.started_at) return { ing };
+    const start = new Date(ing.started_at);
+    return {
+      ing,
+      found: (state.events || []).find((e) => e.source === "live" && new Date(e.created_at) >= start),
+      picks: mergePicks(state.demo.picks || []),
+      secs: Math.max(0, (Date.now() - start) / 1000),
+      total: ing.clip_seconds || 180,
+    };
+  }
+
+  // The AI picks the same wave in several overlapping windows: keep the surest pick within 5 s.
+  function mergePicks(picks) {
+    const kept = [];
+    for (const p of [...picks].sort((a, b) => (b.probability || 0) - (a.probability || 0))) {
+      const t = +new Date(p.pick_time);
+      if (!kept.some((k) => k.station === p.station && k.phase === p.phase && Math.abs(+new Date(k.pick_time) - t) < 5000)) kept.push(p);
+    }
+    return kept;
+  }
+
+  // A seismograph of the whole recording: lines draw in from left to right as the replay plays.
+  function seismograph(ing, picks, found, ref, shown) {
+    const preview = ing.preview || {};
+    const pps = 4, total = ing.clip_seconds || 180, clipStart = +new Date(ing.clip_start);
+    const peakAt = (v) => v.reduce((b, x, k) => (Math.abs(x) > Math.abs(v[b]) ? k : b), 0);
+    const names = Object.keys(preview).sort((a, b) => peakAt(preview[a]) - peakAt(preview[b]));  // nearest station first
+    if (!names.length) return `<div class="empty">Loading the recording…</div>`;
+    const site = (id) => (state.geo?.stations || []).find((s) => s.id === id)?.site_name?.split(" - ").pop().split(",")[0] || "";
+    const W = 640, l = 118, r = 10, top = 22, rowH = 44, H = top + names.length * rowH + 22;
+    const x = (t) => l + (Math.min(Math.max(t, 0), total) / total) * (W - l - r);
+    let svg = "";
+    for (let t = 0; t <= total; t += 30) svg += `<line x1="${x(t)}" x2="${x(t)}" y1="${top}" y2="${H - 20}" stroke="#f0f1f3"/><text x="${x(t)}" y="${H - 6}" font-size="11" fill="#9ca3af" text-anchor="middle">${mmss(t)}</text>`;
+    if (shown < total) svg += `<rect x="${x(shown)}" y="${top}" width="${x(total) - x(shown)}" height="${H - 20 - top}" fill="#f8fafc"/><line x1="${x(shown)}" x2="${x(shown)}" y1="${top}" y2="${H - 20}" stroke="#2563eb" stroke-width="1.5"/><text x="${x(shown) + 4}" y="${top + 12}" font-size="11" fill="#2563eb">now</text>`;
+    if (ref) { const t = (+new Date(ref.origin_time_utc) - clipStart) / 1000; svg += `<line x1="${x(t)}" x2="${x(t)}" y1="${top - 4}" y2="${H - 20}" stroke="#6b7280" stroke-dasharray="3 3"/><text x="${x(t) - 4}" y="${top - 8}" font-size="11" fill="#6b7280" text-anchor="end">Earthquake starts</text>`; }
+    if (found) { const t = (+new Date(found.created_at) - +new Date(ing.started_at)) / 1000; svg += `<line x1="${x(t)}" x2="${x(t)}" y1="${top - 4}" y2="${H - 20}" stroke="#dc2626" stroke-width="2" stroke-dasharray="5 3"/><text x="${x(t) + 4}" y="${top - 8}" font-size="11" font-weight="700" fill="#dc2626">Saved</text>`; }
+    names.forEach((s, i) => {
+      const v = preview[s], mx = Math.max(...v.map(Math.abs)) || 1, y0 = top + i * rowH + rowH / 2;
+      const n = Math.min(v.length, Math.floor(shown * pps));
+      svg += `<text x="${l - 10}" y="${y0 - 1}" font-size="13" font-weight="600" fill="#111827" text-anchor="end">${esc(s.split(".")[1])}</text><text x="${l - 10}" y="${y0 + 13}" font-size="10" fill="#9ca3af" text-anchor="end">${esc(site(s))}</text>`;
+      // Square-root scale so the small first wave is visible next to the big shaking.
+      if (n > 1) svg += `<path d="${v.slice(0, n).map((a, k) => `${k ? "L" : "M"}${x(k / pps).toFixed(1)},${(y0 - Math.sign(a) * Math.sqrt(Math.abs(a) / mx) * (rowH / 2 - 3)).toFixed(1)}`).join("")}" fill="none" stroke="#334155" stroke-width="1"/>`;
+      for (const p of picks) {
+        if (p.station !== s) continue;
+        const X = x((+new Date(p.pick_time) - clipStart) / 1000), c = p.phase === "P" ? "#2563eb" : "#d97706";
+        svg += `<g><title>${p.phase} wave found by the AI · ${Math.round((p.probability || 0) * 100)}% sure</title><line x1="${X}" x2="${X}" y1="${p.phase === "P" ? y0 - rowH / 2 + 10 : y0}" y2="${p.phase === "P" ? y0 : y0 + rowH / 2 - 10}" stroke="${c}" stroke-width="2.5"/><text x="${X}" y="${p.phase === "P" ? y0 - rowH / 2 + 9 : y0 + rowH / 2 - 1}" font-size="10" font-weight="700" fill="${c}" text-anchor="middle">${p.phase}</text></g>`;
+      }
+    });
+    return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" font-family="Segoe UI, system-ui, sans-serif">${svg}</svg></div>
+      <div class="legend"><span>Each line is the up-and-down ground motion at one station, time since the recording started</span><span><b style="color:#2563eb">P</b> first wave, found by the AI</span><span><b style="color:#d97706">S</b> second, stronger wave</span><span><b style="color:#dc2626">Saved</b> earthquake saved</span></div>`;
+  }
+
+  function renderLive() {
+    const { ing, found, picks = [], secs, total } = replayInfo();
+    const c = state.system?.controller;
+    if (!ing?.available) { setHTML("liveTag", ""); setHTML("liveBody", unavailable("Ingestor", ing?.detail)); return; }
+    if (!ing.started_at) { setHTML("liveTag", ""); setHTML("liveBody", `<div class="empty">Nothing is playing yet. Press <b>Start</b> on the right to play a real earthquake recording.</div>`); return; }
+    const name = esc(CLIPS[ing.clip] || ing.clip), running = ing.running;
+    const pStations = new Set(picks.filter((p) => p.phase === "P").map((p) => p.station));
+    const net = (Object.keys(ing.preview || {})[0] || "").split(".")[0];
+    const ref = found && refEvent(found);
+    const failed = !running && ing.last_error;
+    setHTML("liveTag", running ? `<span class="live-badge">LIVE</span>` : failed ? `<span class="chip high">Stopped</span>` : `<span class="muted" style="font-size:13px">Finished ${time(ing.completed_at)} CET</span>`);
+    const head = `<div class="live-head"><b>${name}</b><span class="muted num">${running ? `${mmss(Math.floor(Math.min(secs, total)))} / ${mmss(total)}` : failed ? "replay stopped early" : "replay finished"}</span>${running ? `<div class="progress"><i style="width:${Math.min(100, (secs / total) * 100)}%"></i></div>` : ""}</div>`;
+    const banner = found
+      ? `<div class="quake-banner">Earthquake detected!<span>${found.station_count} stations agreed · saved ${found.pipeline_latency_s != null ? `${found.pipeline_latency_s.toFixed(1)} s after the waves arrived` : ""} · ${esc(eventName(found))}</span></div>`
+      : failed ? `<div class="status-line t-high" style="margin-bottom:12px">The replay stopped early: ${esc(ing.last_error)}. Press Start to play it again.</div>`
+      : !running ? `<div class="status-line" style="margin-bottom:12px">No new earthquake was saved. If this recording was saved before, clear saved earthquakes and play it again.</div>` : "";
+    const steps = [
+      ["Waves arriving", ing.windows_sent ? `${ing.windows_sent} windows sent` : "buffering the first 60 s", ing.windows_sent > 0],
+      ["Stations find the P wave", `${pStations.size} station${pStations.size === 1 ? "" : "s"} · 3 needed`, pStations.size >= 3 || !!found],
+      ["Earthquake saved", found ? "in the database" : "waiting", !!found],
+      ["Aftershock boost", c?.aftershock_boost ? "Performance for 10 min" : found && Date.now() - new Date(found.created_at) > 600000 ? "ran for 10 min after the quake" : found ? "starting…" : "starts after a quake", !!c?.aftershock_boost || (!!found && Date.now() - new Date(found.created_at) > 600000)],
+    ];
+    const nowIdx = running ? steps.findIndex((s) => !s[2]) : -1;
+    // Update each part on its own, so the banner is not redrawn (and re-animated) when only the clock changes.
+    setHTML("liveBody", `<div id="liveHead"></div><div id="liveBanner"></div><div id="liveMain"></div><div id="liveSteps"></div>`);
+    setHTML("liveHead", head);
+    setHTML("liveBanner", banner);
+    setHTML("liveMain", `<div class="live-grid"><div>${seismograph(ing, picks, found, ref, running ? secs : total)}</div><div>${net ? stationMap(net, pStations, ref, "Found the P wave") : ""}</div></div>`);
+    setHTML("liveSteps", `<div class="steps">${steps.map(([t, v, done], i) => `<div class="step ${done ? "done" : i === nowIdx ? "now" : ""}"><b>${done ? "✓ " : ""}${t}</b>${v}</div>`).join("")}</div>`);
   }
 
   /* ---------- carbon chart ---------- */
@@ -520,7 +638,7 @@
       const c = PROFILES[pts[i].p]?.color || "#d1d5db";
       svg += `<rect x="${x(pts[i].t)}" y="${base + 6}" width="${Math.max(0.5, x(pts[i + 1].t) - x(pts[i].t) + 0.5)}" height="10" fill="${c}"><title>${esc(PROFILES[pts[i].p]?.label || "unknown")}</title></rect>`;
     }
-    svg += `<text x="${m.l - 8}" y="${base + 15}" font-size="10" fill="#9ca3af" text-anchor="end">Profile</text>`;
+    svg += `<text x="${m.l - 8}" y="${base + 15}" font-size="10" fill="#9ca3af" text-anchor="end">Mode</text>`;
     // switches
     for (const s of d.switches || []) {
       const t = +new Date(s.changed_at);
@@ -529,6 +647,12 @@
       svg += `<g><title>${time(s.changed_at, true)} CET · ${esc(PROFILES[s.from_profile]?.label || s.from_profile || "start")} → ${esc(PROFILES[s.to_profile]?.label || s.to_profile)} · ${esc(reason(s.reason))}</title>
         <line x1="${x(t)}" x2="${x(t)}" y1="${m.t}" y2="${base + 16}" stroke="${c}" stroke-width="1.5" stroke-dasharray="2 3"/>
         <circle cx="${x(t)}" cy="${m.t + 4}" r="5" fill="${c}" stroke="#fff" stroke-width="1.5"/></g>`;
+    }
+    // earthquakes
+    for (const e of state.events || []) {
+      const t = +new Date(e.created_at);
+      if (e.source !== "live" || t < t0 || t > tNow) continue;
+      svg += `<g><title>Earthquake saved ${time(e.created_at, true)} CET · ${esc(eventName(e))}</title><path d="M${x(t)},${base - 16} l8,13 h-16 Z" fill="#dc2626" stroke="#fff" stroke-width="1.5"/></g>`;
     }
     // lines
     svg += `<path d="${pts.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join("")}" fill="none" stroke="#111827" stroke-width="2.2" stroke-linejoin="round"/>`;
@@ -548,7 +672,7 @@
   function renderChartLegend() {
     setAll(".chart-legend",
       Object.values(PROFILES).map((p) => `<span><i style="background:${p.color}"></i>${p.label}</span>`).join("") +
-      `<span><i style="background:#111827;height:3px"></i>Grid intensity (CET)</span><span>● Profile switch (hover for reason)</span>`);
+      `<span><i style="background:#111827;height:3px"></i>Grid intensity (CET)</span><span>● Mode switch (hover for reason)</span><span><b style="color:#dc2626">▲</b> Earthquake saved</span>`);
   }
 
   /* ---------- lists ---------- */
@@ -624,9 +748,12 @@
   }
 
   function mapChart(ev, ref) {
+    return stationMap((ev.stations?.[0] || "").split(".")[0], new Set(ev.stations || []), ref, "Station used");
+  }
+
+  function stationMap(net, used, ref, usedLabel) {
     const geo = state.geo;
     if (!geo) return unavailable("Station map");
-    const net = (ev.stations?.[0] || "").split(".")[0];
     const region = geo.regions?.[net];
     if (!region) return `<div class="empty">No coordinates for this network</div>`;
     const stations = geo.stations.filter((s) => s.network === net);
@@ -639,11 +766,10 @@
     const sx = (W - 2 * pad) / ((b.lon_max - b.lon_min) * kx), sy = (H - 2 * pad) / (b.lat_max - b.lat_min), s = Math.min(sx, sy);
     const ox = (W - (b.lon_max - b.lon_min) * kx * s) / 2, oy = (H - (b.lat_max - b.lat_min) * s) / 2;
     const px = (lon) => ox + (lon - b.lon_min) * kx * s, py = (lat) => H - oy - (lat - b.lat_min) * s;
-    const used = new Set(ev.stations || []);
     let svg = `<rect width="${W}" height="${H}" rx="8" fill="#f8fafc"/>`;
     for (const st of stations) {
       const on = used.has(st.id), X = px(st.longitude), Y = py(st.latitude);
-      svg += `<g><title>${esc(st.id)} · ${esc(st.site_name || "")}${on ? " · used in this event" : ""}</title><path d="M${X},${Y - 7} L${X + 6},${Y + 5} L${X - 6},${Y + 5} Z" fill="${on ? "#2563eb" : "#fff"}" stroke="${on ? "#1d4ed8" : "#9ca3af"}" stroke-width="1.5"/>
+      svg += `<g><title>${esc(st.id)} · ${esc(st.site_name || "")}${on ? ` · ${usedLabel.toLowerCase()}` : ""}</title><path d="M${X},${Y - 7} L${X + 6},${Y + 5} L${X - 6},${Y + 5} Z" fill="${on ? "#2563eb" : "#fff"}" stroke="${on ? "#1d4ed8" : "#9ca3af"}" stroke-width="1.5"/>
         <text x="${X + 9}" y="${Y + 4}" font-size="11" fill="${on ? "#111827" : "#9ca3af"}">${esc(st.station)}</text></g>`;
     }
     if (ref) {
@@ -651,7 +777,7 @@
       svg += `<g><title>Epicentre · ${esc(ref.label)} M${ref.magnitude} · depth ${ref.depth_km} km</title><circle cx="${X}" cy="${Y}" r="16" fill="#dc2626" opacity=".12"/><circle cx="${X}" cy="${Y}" r="6" fill="#dc2626" stroke="#fff" stroke-width="2"/></g>`;
     }
     return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" font-family="Segoe UI, system-ui, sans-serif">${svg}</svg></div>
-      <div class="legend"><span><i style="background:#2563eb"></i>Station used</span><span><i style="background:#fff;border:1px solid #9ca3af"></i>Other station</span>${ref ? `<span><i style="background:#dc2626;border-radius:50%"></i>Catalogue epicentre</span>` : ""}<span>${esc(region.name)}</span></div>`;
+      <div class="legend"><span><i style="background:#2563eb"></i>${usedLabel}</span><span><i style="background:#fff;border:1px solid #9ca3af"></i>Other station</span>${ref ? `<span><i style="background:#dc2626;border-radius:50%"></i>Catalogue epicentre</span>` : ""}<span>${esc(region.name)}</span></div>`;
   }
 
   /* ---------- backfill ---------- */
@@ -742,10 +868,14 @@
     });
     let rs = "Ingestor unavailable";
     if (ing?.available) {
-      rs = ing.running ? `▶ Replaying <b>${esc(CLIPS[ing.clip] || ing.clip)}</b> · ${ing.windows_sent} windows sent`
-        : ing.completed_at ? `Last replay: ${esc(CLIPS[ing.clip] || ing.clip)} · ${ing.windows_sent} windows · finished ${time(ing.completed_at)} CET`
-        : "No replay started yet";
-      if (ing.last_error) rs += ` · <span class="t-high">${esc(ing.last_error)}</span>`;
+      const name = esc(CLIPS[ing.clip] || ing.clip);
+      const { found, secs } = replayInfo();
+      const elapsed = mmss(secs || 0);
+      if (found) rs = `<span class="t-low">✓ Earthquake saved</span> from ${name}${found.pipeline_latency_s != null ? ` · ${found.pipeline_latency_s.toFixed(1)} s after the waves arrived` : ""}`;
+      else if (ing.running) rs = `▶ Replaying <b>${name}</b> · ${elapsed} · ` + (ing.windows_sent ? `${ing.windows_sent} windows sent · waiting for 3 stations to detect the wave` : "buffering the first 60 s of waveforms");
+      else if (ing.last_error) rs = `<span class="t-high">Replay of ${name} stopped early: ${esc(ing.last_error)}</span>`;
+      else if (ing.completed_at) rs = `Last replay: ${name} · finished ${time(ing.completed_at)} CET · no new earthquake saved` + (ing.clip === "tyrol_quiet" ? "" : ". If it was saved before, clear saved earthquakes and replay.");
+      else rs = "No replay started yet";
     }
     setAll(".replay-status", rs);
     document.querySelectorAll('[data-action="replay"]').forEach((b) => (b.disabled = !ing?.available || ing.running));
@@ -789,6 +919,7 @@
       catch (e) { toast(`Could not start the replay: ${e.message}`, true); }
     }
     if (act === "clear-events") {
+      if (!confirm("Delete all saved earthquakes? This cannot be undone.")) return;
       try {
         const res = await api("/demo/clear-events", { method: "POST" });
         state.selectedId = null; state.detail = null;
@@ -841,7 +972,7 @@
   }
   function renderAll(force) {
     if (force) { document.querySelectorAll(".chart").forEach((c) => (c.__html = null)); }
-    renderHealth(); renderKPIs(); renderPipeline(); renderEvents(); renderSwitches(); renderBackfill(); renderControls(); renderChartLegend();
+    renderHealth(); renderKPIs(); renderLive(); renderPipeline(); renderEvents(); renderSwitches(); renderBackfill(); renderControls(); renderChartLegend();
     if (state.page === "results") renderResults();
     if (state.page === "earthquakes") {
       if (state.selectedId == null && state.events?.length) selectEvent(state.events[0].id);
@@ -876,6 +1007,7 @@
   route();
   refresh(true);
   setInterval(refresh, 4000);
+  setInterval(() => { if (state.page === "overview" && state.demo?.ingestor?.running) renderLive(); }, 1000);  // Smooth seismograph.
 </script>
 </body>
 </html>

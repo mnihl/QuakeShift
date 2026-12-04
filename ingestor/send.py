@@ -18,7 +18,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, Counter, generate_latest
 
 from scripts.download_replay import CLIPS
 
-from .replay import RAW_DATA, replay_windows
+from .replay import RAW_DATA, clip_preview, replay_windows
 
 WINDOWS_INGESTED = Counter(
     "quakeshift_windows_ingested_total", "Waveform windows published to Kafka.", ("clip", "station"),
@@ -52,6 +52,11 @@ class ReplayController:
         self.started_at = None
         self.completed_at = None
         self.last_error = None
+        self.preview = {}  # Whole-recording ground motion; the console reveals it as the replay plays.
+
+    def on_window(self, count):
+        with self.lock:
+            self.windows_sent = count
 
     def snapshot(self):
         with self.lock:
@@ -63,6 +68,9 @@ class ReplayController:
                 "completed_at": self.completed_at,
                 "last_error": self.last_error,
                 "available_clips": available_clips(),
+                "clip_start": CLIPS[self.clip]["start_time"] + "Z",
+                "clip_seconds": int((datetime.fromisoformat(CLIPS[self.clip]["end_time"]) - datetime.fromisoformat(CLIPS[self.clip]["start_time"])).total_seconds()),
+                "preview": self.preview,
             }
 
     def run_sync(self, clip):
@@ -74,13 +82,13 @@ class ReplayController:
             self.windows_sent = 0
             self.started_at = utc_now_ms()
             self.last_error = None
+            self.preview = {}
         try:
-            def _on_window(count):
-                with self.lock:
-                    self.windows_sent = count
-
+            preview = clip_preview(clip)
+            with self.lock:
+                self.preview = preview
             count = send_replay(
-                clip, self.bootstrap, producer=self.producer, stop_event=self.stop_event, on_window=_on_window,
+                clip, self.bootstrap, producer=self.producer, stop_event=self.stop_event, on_window=self.on_window,
             )
             with self.lock:
                 self.windows_sent = count
@@ -111,15 +119,15 @@ class ReplayController:
             self.windows_sent = 0
             self.started_at = utc_now_ms()
             self.last_error = None
+            self.preview = {}
 
         def _worker():
             try:
-                def _on_window(count):
-                    with self.lock:
-                        self.windows_sent = count
-
+                preview = clip_preview(target)
+                with self.lock:
+                    self.preview = preview
                 count = send_replay(
-                    target, self.bootstrap, producer=self.producer, stop_event=self.stop_event, on_window=_on_window,
+                    target, self.bootstrap, producer=self.producer, stop_event=self.stop_event, on_window=self.on_window,
                 )
                 with self.lock:
                     self.windows_sent = count
@@ -200,7 +208,7 @@ def _make_producer(bootstrap):
         "client.id": "ingestor",
         "enable.idempotence": True,
         "compression.type": "lz4",
-        "message.timeout.ms": 15000,
+        "message.timeout.ms": 60000,  # A busy laptop can stall Kafka for a while.
     })
     if "waveforms" not in producer.list_topics(timeout=10).topics:
         raise RuntimeError("The Kafka topic 'waveforms' is missing. Run the topic setup first.")
@@ -251,7 +259,7 @@ def send_replay(clip, bootstrap, *, producer=None, stop_event=None, on_window=No
         if on_window is not None:
             on_window(count)
 
-    pending = producer.flush(15)
+    pending = producer.flush(60)
     if failures:
         raise RuntimeError(f"Kafka delivery failed for {failures[0]}")
     if pending:

@@ -673,8 +673,23 @@ def demo_state():
         f_ing = pool.submit(_http_json, "GET", f"{urls['ingestor']}/status", None, 2.0)
         sig_ok, sig_code, sig_data = f_sig.result()
         ing_ok, ing_code, ing_data = f_ing.result()
+    # Picks since the replay started: pending ones expire after 5 minutes, so also read those kept in saved events.
+    started_at = ing_data.get("started_at") if ing_ok and isinstance(ing_data, dict) else None
+    try:
+        picks = fetch_rows("""
+            SELECT DISTINCT station, phase, pick_time, probability FROM (
+                SELECT payload->>'station' AS station, payload->>'phase' AS phase,
+                       payload->>'pick_time' AS pick_time, (payload->>'probability')::float AS probability
+                FROM association_picks WHERE source = 'live' AND received_at >= %(start)s
+                UNION ALL
+                SELECT p->>'station', p->>'phase', p->>'pick_time', (p->>'probability')::float
+                FROM events, jsonb_array_elements(picks) AS p WHERE source = 'live' AND created_at >= %(start)s
+            ) AS recent ORDER BY pick_time""", {"start": started_at}) if started_at else []
+    except HTTPException:
+        picks = []
 
     return {
+        "picks": picks,
         "signal": {"available": True, **sig_data} if (sig_ok and isinstance(sig_data, dict)) else {
             "available": False,
             "detail": f"Scenario control unavailable ({sig_code}: {sig_data})",

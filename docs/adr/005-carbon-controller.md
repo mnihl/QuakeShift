@@ -16,7 +16,7 @@ Write a small **carbon controller** service (`carbon_controller/`). Every 30 sec
    - **Manual override** (`POST /override`) takes precedence until expiry or `DELETE /override`,
    - **Aftershock boost** forces `performance` for 10 minutes after a live earthquake is saved in PostgreSQL,
    - **SLO lag guard** scales the active picker Deployment horizontally from `1` to `N` replicas when Kafka lag grows; only if lag stays high at `max_replicas` does it **step down** to a lighter, faster profile (`performance → balanced → eco`) to protect the 60-second latency target,
-   - **Carbon bands with hysteresis and cooldown** choose `performance` for low, `balanced` for medium, and `eco` for high. The default band boundaries are 150 and 300 gCO₂/kWh. A 15 gCO₂/kWh margin around each boundary depends on the active profile. A 180 s cooldown limits grid-driven switches,
+   - **Carbon bands with hysteresis and cooldown** choose `performance` for low, `balanced` for medium, and `eco` for high. The default band boundaries are 150 and 300 gCO₂/kWh. A 15 gCO₂/kWh margin around each boundary depends on the active profile. A 180 s cooldown (25 s on the local demo cluster) limits grid-driven switches,
 4. performs safe profile switches (ADR-004): scales the new `picker-*` Deployment up, waits for readiness, scales the old one to `0`, logs the switch to `profile_changes`, and rolls back if the new pods fail to become ready,
 5. schedules `backfill-<id>` Jobs in the cleanest forecast window before Kafka's 7-day retention expires and tracks status in `backfill_periods` (ADR-006).
 

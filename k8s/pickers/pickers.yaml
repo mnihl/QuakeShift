@@ -62,6 +62,7 @@ spec:
               port: metrics
             initialDelaySeconds: 15
             periodSeconds: 15
+            timeoutSeconds: 5  # Model inference can delay the probe on a busy laptop.
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -122,6 +123,7 @@ spec:
               port: metrics
             initialDelaySeconds: 15
             periodSeconds: 15
+            timeoutSeconds: 5  # Model inference can delay the probe on a busy laptop.
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -182,3 +184,4 @@ spec:
               port: metrics
             initialDelaySeconds: 15
             periodSeconds: 15
+            timeoutSeconds: 5  # Model inference can delay the probe on a busy laptop.
