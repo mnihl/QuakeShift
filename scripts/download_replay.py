@@ -12,8 +12,10 @@ the selected clip's start and end times (UTC) when preparing replay windows.
 """
 
 import argparse
+import time
 from pathlib import Path
 from urllib.parse import urlencode
+from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 ROUTING_URL = "https://geofon.gfz.de/eidaws/routing/1/query"
@@ -76,6 +78,19 @@ CLIPS = {
 }
 
 
+def fetch(request, timeout):
+    """Read a response, retrying because the EIDA services sometimes time out."""
+    for attempt in range(1, 5):
+        try:
+            with urlopen(request, timeout=timeout) as response:
+                return response.read(), response.headers.get_content_type()
+        except (URLError, TimeoutError) as error:
+            if attempt == 4:
+                raise
+            print(f"Attempt {attempt} failed ({error}); retrying in {10 * attempt} s")
+            time.sleep(10 * attempt)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Download a QuakeShift replay.")
     parser.add_argument("clip", choices=CLIPS, nargs="?", default="umbertide")
@@ -93,8 +108,7 @@ def main():
             "endtime": clip["end_time"],
         }
     )
-    with urlopen(f"{ROUTING_URL}?{query}", timeout=30) as response:
-        route = response.read().decode("ascii").strip()
+    route = fetch(f"{ROUTING_URL}?{query}", 30)[0].decode("ascii").strip()
 
     endpoint, _, selection = route.partition("\n")
     if not selection or "\n\n" in selection:
@@ -105,10 +119,9 @@ def main():
         data=(selection + "\n").encode("ascii"),
         headers={"Content-Type": "text/plain"},
     )
-    with urlopen(request, timeout=60) as response:
-        waveforms = response.read()
-        if not waveforms or response.headers.get_content_type() != "application/vnd.fdsn.mseed":
-            raise SystemExit("The EIDA archive did not return MiniSEED waveforms.")
+    waveforms, content_type = fetch(request, 60)
+    if not waveforms or content_type != "application/vnd.fdsn.mseed":
+        raise SystemExit("The EIDA archive did not return MiniSEED waveforms.")
 
     output = Path(__file__).resolve().parents[1] / "data/raw" / clip["filename"]
     output.parent.mkdir(parents=True, exist_ok=True)
